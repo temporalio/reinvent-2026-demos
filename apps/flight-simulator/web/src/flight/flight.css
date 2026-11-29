@@ -207,7 +207,7 @@ body:not(.fd-playing) .fd-joy { display: none; }
 .fd-tile.durable { border-color: var(--uv-glow); background: rgba(35,26,90,0.8); box-shadow: inset 0 0 20px rgba(140,110,255,0.4); }
 .fd-tile.durable .ic, .fd-tile.durable .st { color: var(--uv-glow); }
 
-/* ---------- Bottom controls ---------- */
+/* ---------- Temporal activation and points-rate controls ---------- */
 
 .fd-temporal {
   position: absolute; left: 50%; bottom: calc(var(--u) * 2); transform: translateX(-50%); z-index: 4;
@@ -222,16 +222,23 @@ body:not(.fd-playing) .fd-joy { display: none; }
 .fd-temporal .emblem svg, .fd-temporal .emblem img { width: 100%; height: 100%; display: block; }
 .fd-temporal .cap { font-size: calc(var(--u) * 2.4); color: var(--text); }
 .fd-temporal .sub { font-size: calc(var(--u) * 1.35); color: var(--text-dim); font-family: var(--font-body); text-transform: none; letter-spacing: 0; }
-.fd-temporal .charges { position: absolute; top: calc(var(--u) * 0.8); right: calc(var(--u) * 2); background: var(--mint); color: #04110c; border-radius: 999px;
-  padding: 0 calc(var(--u) * 1); font-size: calc(var(--u) * 1.8); display: none; }
-.fd-temporal.ready { border-color: var(--uv-glow); color: var(--text); animation: tglow 1.1s ease-in-out infinite; }
-.fd-temporal.ready .emblem { filter: none; animation: tspin 6s linear infinite; }
+.fd-temporal .charges { position: absolute; top: 6px; right: 6px; background: var(--mint); color: #04110c; border-radius: 999px;
+  padding: 1px 6px; font-size: clamp(11px,1.2vw,18px); line-height:1.1; display: none; }
+.fd-temporal.ready { border-color: var(--uv-glow); color: var(--text); animation: temporal-ready-flash .55s ease-out 1, temporal-ready-glow 3.8s ease-in-out .55s infinite; }
+.fd-temporal.ready .emblem { filter: none; }
 .fd-temporal.ready .charges { display: block; }
 .fd-temporal.ready .cap { color: #fff; text-shadow: 0 0 18px var(--uv-glow); font-size: calc(var(--u) * 2.9); }
 .fd-temporal.active { border-color: var(--uv-glow); background: radial-gradient(ellipse at 30% 40%, #3a2c9a, #140f3c 75%); }
 .fd-temporal.active .emblem { filter: drop-shadow(0 0 16px #a99fff); }
-@keyframes tglow { 0%, 100% { box-shadow: 0 0 20px rgba(123,108,255,0.5), inset 0 0 20px rgba(123,108,255,0.3); } 50% { box-shadow: 0 0 60px rgba(169,159,255,1), inset 0 0 40px rgba(169,159,255,0.6); } }
-@keyframes tspin { to { transform: rotate(360deg); } }
+@keyframes temporal-ready-flash {
+  0%,100% { filter:brightness(1);box-shadow:0 0 18px rgba(123,108,255,.4); }
+  45% { filter:brightness(1.55);box-shadow:0 0 48px rgba(169,159,255,.95),inset 0 0 26px rgba(169,159,255,.45); }
+}
+@keyframes temporal-ready-glow {
+  0%,100% { box-shadow:0 0 18px rgba(123,108,255,.4),inset 0 0 10px rgba(123,108,255,.15); }
+  50% { box-shadow:0 0 38px rgba(169,159,255,.85),inset 0 0 24px rgba(169,159,255,.35); }
+}
+
 
 /* Read-only points-rate gauge: it lives under the invisible admin hot corner. */
 .fd-gauge {
@@ -351,3 +358,20 @@ body:not(.fd-playing) :is(.fd-banner,.fd-static,.fd-vignette) { display:none; }
 
 .fd-username { justify-content:flex-start; gap:clamp(8px,2vh,20px); padding:clamp(12px,3vh,32px); }
 .fd-username > :is(h2,p) { margin:0; }
+
+/* Keep the activation target under the score/time/hull row on large booth TVs.
+   Announcements follow it in the same grid, so neither can cover the other. */
+.fd-hud { z-index:4; }
+.fd-hud > .fd-temporal {
+  grid-column:1 / -1;justify-self:center;position:relative;left:auto;bottom:auto;
+  transform:none;width:min(100%,clamp(320px,52vw,560px));height:clamp(80px,8.5vh,104px);
+  pointer-events:auto;
+}
+.fd-hud > .fd-banner {
+  grid-column:1 / -1;justify-self:center;position:relative;left:auto;right:auto;top:auto;
+  width:calc(100% - 2 * (clamp(100px,14vw,180px) + 1rem));
+  font-family:var(--font-body);text-transform:none;letter-spacing:normal;
+}
+@media(prefers-reduced-motion:reduce) {
+  .fd-temporal.ready { animation:none !important;filter:none;box-shadow:0 0 24px rgba(169,159,255,.7); }
+}
