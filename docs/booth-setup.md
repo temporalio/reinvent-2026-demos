@@ -89,6 +89,10 @@ without another pull/build; the Terminal and laptop panel report failure. This
 recovery attempt does not roll back a checkout or partially updated containers.
 
 A Chrome process crash normally recovers automatically within about five seconds.
+Supervisor version 8 also detects a closed booth tab or window while Chrome is
+still running. After a 30-second startup grace period, two checks five seconds
+apart confirm the page is missing, then reopen the station’s managed localhost URL.
+This checks only the dedicated booth profile and needs no macOS Automation access.
 For a manual browser restart, use the laptop's **Station supervisor → Restart booth
 Chrome**. This works over the booth LAN without GitHub.
 

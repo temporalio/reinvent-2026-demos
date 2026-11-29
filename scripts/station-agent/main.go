@@ -22,13 +22,14 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 )
 
-const version = "7"
+const version = "8"
 
 type Config struct {
 	PhotoArchive string `json:"photo_archive,omitempty"`
@@ -73,19 +74,21 @@ type envelope struct {
 	Signature string `json:"signature"`
 }
 type Agent struct {
-	reviewMu    sync.Mutex
-	reviewWake  chan struct{}
-	cfg         Config
-	mu          sync.RWMutex
-	status      Status
-	client      *http.Client
-	browser     *exec.Cmd
-	browserDone chan error
-	commands    chan command
-	repairs     map[string][]time.Time
-	hubSeen     time.Time
-	hubOverride string
-	simulate    bool
+	reviewMu       sync.Mutex
+	reviewWake     chan struct{}
+	cfg            Config
+	mu             sync.RWMutex
+	status         Status
+	client         *http.Client
+	browser        *exec.Cmd
+	browserDone    chan error
+	browserStarted time.Time
+	missingPages   int
+	commands       chan command
+	repairs        map[string][]time.Time
+	hubSeen        time.Time
+	hubOverride    string
+	simulate       bool
 }
 
 func sign(key []byte, verb, path string, at int64, nonce, payload string) string {
@@ -378,7 +381,7 @@ func (a *Agent) startBrowser() error {
 	if err := os.MkdirAll(profile, 0700); err != nil {
 		return err
 	}
-	a.browser = exec.Command(a.cfg.Chrome, "--user-data-dir="+profile, "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--kiosk", "http://"+a.cfg.Listen+"/?station="+a.cfg.Station+"&managed=1&boot="+fmt.Sprint(time.Now().UnixNano()))
+	a.browser = exec.Command(a.cfg.Chrome, "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--kiosk", "http://"+a.cfg.Listen+"/?station="+a.cfg.Station+"&managed=1&boot="+fmt.Sprint(time.Now().UnixNano()))
 	// Chrome's output may contain URLs and browser internals. Do not retain it.
 	a.browser.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	a.browser.Stdout = io.Discard
@@ -387,6 +390,8 @@ func (a *Agent) startBrowser() error {
 		a.browser = nil
 		return errors.New("could not start booth Chrome")
 	}
+	a.browserStarted = time.Now()
+	a.missingPages = 0
 	done := make(chan error, 1)
 	a.browserDone = done
 	child := a.browser
@@ -400,6 +405,77 @@ func (a *Agent) startBrowser() error {
 	a.mu.Unlock()
 	return nil
 }
+
+// Probe only the dedicated profile's loopback debugging endpoint. This avoids
+// macOS Automation permissions and never inspects another Chrome profile.
+func (a *Agent) boothPageOpen() (bool, error) {
+	raw, err := os.ReadFile(filepath.Join(a.cfg.Support, "browser", "DevToolsActivePort"))
+	if err != nil {
+		return false, err
+	}
+	port, err := strconv.Atoi(strings.SplitN(string(raw), "\n", 2)[0])
+	if err != nil || port < 1 || port > 65535 {
+		return false, errors.New("invalid browser inspection port")
+	}
+	client := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return errors.New("browser inspection redirected") }}
+	defer client.CloseIdleConnections()
+	response, err := client.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/json/list")
+	if err != nil {
+		return false, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return false, errors.New("browser inspection unavailable")
+	}
+	var targets []struct {
+		Type string `json:"type"`
+		URL  string `json:"url"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1024*1024)).Decode(&targets); err != nil {
+		return false, err
+	}
+	for _, target := range targets {
+		page, err := url.Parse(target.URL)
+		if err == nil && target.Type == "page" && page.Scheme == "http" && page.Host == a.cfg.Listen && page.Path == "/" && page.Query().Get("station") == a.cfg.Station && page.Query().Get("managed") == "1" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (a *Agent) watchBrowser(now time.Time) error {
+	if a.simulate {
+		return nil
+	}
+	if a.browser != nil {
+		select {
+		case <-a.browserDone:
+			a.browser = nil
+			a.mu.Lock()
+			a.status.Browser = false
+			a.mu.Unlock()
+		default:
+		}
+	}
+	if !a.snapshot().Browser {
+		return a.startBrowser()
+	}
+	if now.Sub(a.browserStarted) < 30*time.Second {
+		return nil
+	}
+	open, err := a.boothPageOpen()
+	// An unavailable inspection endpoint is not evidence that a tab closed.
+	if err != nil || open {
+		a.missingPages = 0
+		return nil
+	}
+	a.missingPages++
+	if a.missingPages < 2 {
+		return nil
+	}
+	return a.startBrowser()
+}
+
 func (a *Agent) stopOrphan() {
 	// After a supervisor crash, terminate only the PID whose executable and
 	// dedicated profile still match. Never pkill every Chrome on this Mac.
@@ -770,20 +846,8 @@ func main() {
 				a.setError(err.Error())
 			}
 		case <-watchdog.C:
-			if a.browser != nil {
-				select {
-				case <-a.browserDone:
-					a.browser = nil
-					a.mu.Lock()
-					a.status.Browser = false
-					a.mu.Unlock()
-				default:
-				}
-			}
-			if !a.snapshot().Browser {
-				if err = a.startBrowser(); err != nil {
-					a.setError(err.Error())
-				}
+			if err = a.watchBrowser(time.Now()); err != nil {
+				a.setError(err.Error())
 			}
 		case <-health.C:
 			a.maintain()
