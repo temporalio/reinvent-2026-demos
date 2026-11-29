@@ -123,6 +123,7 @@ function renderTiles(): void {
     const st = game?.systems[s.id];
     const broken = !!st?.broken;
     t.el.classList.toggle('broken', broken);
+    t.el.style.setProperty('--repair-time', String(broken ? game.repairBonusRemaining(s.id) : 0));
     t.el.classList.toggle('durable', durable);
     const p = st?.progress ?? 0, need = st?.need ?? 1;
     const left = need - p;
@@ -213,7 +214,7 @@ let screenToken = 0;
 function setOverlay(...nodes: Node[]): number {
   cleanups.splice(0).forEach((f) => f());
   overlay.replaceChildren(...nodes);
-  if(parent!==window)parent.postMessage({type:'booth:flightsim-stage',result:mode==='leaderboard'},location.origin);
+  if(parent!==window)parent.postMessage({type:'booth:flightsim-stage',result:mode==='gameover'||mode==='leaderboard'},location.origin);
   return ++screenToken;
 }
 function own<T extends { destroy: () => void }>(kb: T): T { cleanups.push(() => kb.destroy()); return kb; }
@@ -249,10 +250,10 @@ function newGame(): Game {
       }
     },
     onBreak: (id) => { sfx.alarm(); const s = SYSTEMS.find((x) => x.id === id)!; toast(`${s.name} offline · ${s.effect}`, 'var(--coral)'); renderTiles(); },
-    onRepair: (id, byTemporal) => {
+    onRepair: (id, byTemporal, bonus = 0) => {
       const t = tileEls.get(id)!.el;
       t.classList.remove('fixed'); void t.offsetWidth; t.classList.add('fixed');
-      if (!byTemporal) toast(`${SYSTEMS.find((x) => x.id === id)!.name} restored`, 'var(--mint)');
+      if (!byTemporal) toast(`${SYSTEMS.find((x) => x.id === id)!.name} restored${bonus > 0 ? ` +${bonus} points` : ''}`, 'var(--mint)');
       renderTiles();
     },
     onCharge: () => { sfx.charge(); showBanner('Temporal ready', 'Tap Deploy Temporal to protect all systems', '#a99fff', false, 2200); },
@@ -388,6 +389,7 @@ async function endGame(): Promise<void> {
     h('div', { class: 'fd-stats' },
       stat('Distance', `${Math.round(s.distance * 37).toLocaleString()} km`),
       stat('Kills', `${game.kills + game.enemyKills}`),
+      stat('Accuracy', `${Math.round(game.accuracy * 100)}%`),
       stat('Best streak', game.bestStreak),
       stat('Temporal deploys', s.deploys),
     ),
@@ -602,6 +604,7 @@ function frame(now: number): void {
     sensorsBroken: playing && game.broken('sensors'),
     durable: playing && game.durable,
     autopilot: true,
+    ringChance: playing ? game.accuracy : 1,
     warp: warpKick,
   });
   engine.render();
@@ -639,7 +642,7 @@ function frame(now: number): void {
     vignette.classList.toggle('lifesupport', game.broken('life_support'));
     document.body.classList.toggle('fd-durable', game.durable);
     renderTemporal();
-    if (game.durable) renderTiles();
+    renderTiles();
   }
   animationFrame=requestAnimationFrame(frame);
 }

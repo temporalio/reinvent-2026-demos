@@ -180,3 +180,13 @@ can override the global value; Inherit restores both global visibility and globa
 availability. Saved visibility stays available from the station's cached settings
 if the laptop disconnects. Update both controller and Mini launchers to use this
 setting; older launchers do not filter hidden missions.
+
+### Change the control laptop address by touch
+
+After installing supervisor v6, open the booth's staff settings and tap **Set or reset control laptop address**. Enter the laptop's current Wi-Fi IPv4 address with the keypad; the normal port is **15101**. Tap **Test & save**. The station verifies the paired laptop's signed reply before saving; a failed check leaves the previous address intact. The override survives restarts and station updates. **Restore original address** tests and restores the address from the original pairing file. Changing networks does not require copying the pairing key again.
+
+Install this update on each Mini before relying on this screen. It is served by the local supervisor even if the controller is unreachable. A replaced controller with new pairing keys still requires pairing again.
+
+Hosted Flight Simulator games share the `ri26-flightsim` leaderboard, grouped by Las Vegas day. Local fallback runtimes have queue-specific boards and do not merge scores into the hosted board.
+
+Manual flight repairs earn up to 1,000 points, falling linearly to zero over three seconds from the failure. The final required tap awards the remaining bonus once. The yellow bottom-border bar shows time left; there is no live points counter. Temporal's automatic repairs earn no repair bonus. Failure times missing after a restored session earn no bonus.
