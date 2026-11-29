@@ -237,3 +237,18 @@ the native supervisor and its `http://127.0.0.1:15103` gateway must be running.
 The installer sets `photo_archive` to `~/riv/photos`, and v7 uses that same default
 for an existing configuration without the field. Reboot/camera/physical disk checks
 must still be performed on each event Mini.
+
+## Drag scrolling in the embedded Temporal UI
+
+The booth injects drag-to-scroll input support into its same-origin Temporal UI
+frames. This covers touchscreens and pens that macOS exposes as mouse input:
+dragging scrolls the nearest pane instead of selecting text. At a pane boundary,
+the remaining motion passes to its scrolling parent inside the iframe. Horizontal
+payload panes can scroll too. A drag does not activate the link under its endpoint.
+
+Taps, editable fields, native touch scrolling, wheel input and modified mouse
+selections retain their normal behavior. The handler stays installed through
+Temporal UI's internal navigation. It changes input behavior without restyling the
+Temporal UI. Run **Update & Restart Booth** on each station to refresh its local
+launcher and gesture script; updating the hosted build alone does not refresh a
+managed station's locally served launcher.

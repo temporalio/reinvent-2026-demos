@@ -48,6 +48,12 @@ export function styleTemporalFrame(frame: HTMLIFrameElement) {
     style.textContent = CHROME_CSS
     doc.head.append(style)
   }
+  if (!doc.getElementById('booth-temporal-drag-scroll')) {
+    const script = doc.createElement('script')
+    script.id = 'booth-temporal-drag-scroll'
+    script.src = '/booth/drag-scroll.js'
+    doc.head.append(script)
+  }
   // Input assistance belongs to the booth; Temporal UI keeps its own layout/theme.
   if (!doc.getElementById('booth-temporal-keyboard')) {
     const style = doc.createElement('link')
