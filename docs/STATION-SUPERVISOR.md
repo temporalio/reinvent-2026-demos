@@ -190,3 +190,9 @@ Install this update on each Mini before relying on this screen. It is served by 
 Hosted Flight Simulator games share the `ri26-flightsim` leaderboard, grouped by Las Vegas day. Local fallback runtimes have queue-specific boards and do not merge scores into the hosted board.
 
 Manual flight repairs earn up to 1,000 points, falling linearly to zero over three seconds from the failure. The final required tap awards the remaining bonus once. The yellow bottom-border bar shows time left; there is no live points counter. Temporal's automatic repairs earn no repair bonus. Failure times missing after a restored session earn no bonus.
+
+### Flight pilot names and moderation
+
+Flight Simulator asks for a public pilot name of up to 25 characters, including spaces and punctuation. New flights do not collect email or save email leads. The existing basic name filter still substitutes a neutral callsign for blocked names.
+
+On the control laptop, unlock staff settings and use **Flight leaderboard → Load / refresh leaderboard**. **Hide entry** removes that flight from all paired booth leaderboard displays, including previous-day podiums; **Show entry** restores it. Settings persist on the controller and booths cache the last received moderation list. Connected leaderboard screens check for changes every three seconds. This hides public display entries without deleting scores or Workflow records. The shared-board loader requires internet; separate offline fallback boards are outside this control. Update the laptop controller and each Mini before using it.

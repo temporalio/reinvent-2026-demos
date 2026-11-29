@@ -1,7 +1,7 @@
 import { api } from '../shared/api';
 import type { GameEvent, Snapshot } from './game';
 
-/** `name` is the email username (or initials). The full email is never sent back. */
+/** Public pilot names; no email is collected for new flights. */
 export interface LeaderboardEntry { session_id: string; name: string; score: number; station: string; deploys: number; at: string }
 export interface DayPodium { day: string; label: string; top: LeaderboardEntry[] }
 export interface LeaderboardView { entries: LeaderboardEntry[]; day_label: string; champions: DayPodium[]; total_games: number }
@@ -18,12 +18,6 @@ export interface FinishResult { rank: number | null; score: number; name: string
 
 const SESSION_KEY = 'flight.session';
 const LOCAL_LB_KEY = 'flight.localLeaderboard';
-
-/** Offline stand-in for the server's naming rule (no blocklist offline, so fall back to a callsign). */
-function localName(email: string): string {
-  const u = email.split('@')[0].split('+')[0].replace(/[^A-Za-z0-9._-]/g, '').slice(0, 16);
-  return u || `Pilot-${1000 + Math.floor(Math.random() * 9000)}`;
-}
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   let timer:ReturnType<typeof setTimeout>;
@@ -47,24 +41,23 @@ export class FlightNet {
 
   private setOnline(v: boolean) { if (v !== this.online) { this.online = v; this.onStatus(v); } }
 
-  /** Leaderboard name for this flight (email username or callsign), set at launch. */
+  /** Public username chosen before launch. */
   name = '';
 
   /**
-   * Start the session workflow with the visitor's email (required). The
-   * workflow saves the lead right away and picks the leaderboard name.
+   * Start a flight with a public username; no email or lead is collected.
    */
   async supportsTouchFlight(): Promise<boolean> {
-    try { const result=await withTimeout(api<{touch_flight?:boolean;cargo_score_loss?:boolean}>('/flight/capabilities'),2500);return result.touch_flight===true&&result.cargo_score_loss===true; }
+    try { const result=await withTimeout(api<{touch_flight?:boolean;cargo_score_loss?:boolean;username_entry?:boolean}>('/flight/capabilities'),2500);return result.touch_flight===true&&result.cargo_score_loss===true&&result.username_entry===true; }
     catch{return false;}
   }
 
-  async createSession(email: string, consentVersion: string): Promise<boolean> {
+  async createSession(username: string): Promise<boolean> {
     this.seq = 0;
     this.pendingEvents = [];
-    this.name = localName(email);
+    this.name = username.trim().slice(0,25);
     try {
-      const r = await withTimeout(api<{ session_id: string; workflow_id: string; temporal_ui_url: string | null; name: string }>('/flight/sessions', { email, consent_text_version: consentVersion }), 2500);
+      const r = await withTimeout(api<{ session_id: string; workflow_id: string; temporal_ui_url: string | null; name: string }>('/flight/sessions', { username }), 2500);
       this.sessionId = r.session_id;
       this.workflowId = r.workflow_id;
       this.workflowUrl = r.temporal_ui_url;

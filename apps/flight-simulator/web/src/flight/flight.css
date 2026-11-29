@@ -345,3 +345,9 @@ body:not(.fd-playing) :is(.fd-banner,.fd-static,.fd-vignette) { display:none; }
 }
 
 .fd-tile::after { content:''; position:absolute; bottom:0; left:0; width:100%; height:4px; background:#fff600; transform:scaleX(var(--repair-time,0)); transform-origin:left; pointer-events:none; }
+
+[data-flight-session][hidden] { display:none !important; }
+.fd-lb td:nth-child(2) { overflow-wrap:anywhere; }
+
+.fd-username { justify-content:flex-start; gap:clamp(8px,2vh,20px); padding:clamp(12px,3vh,32px); }
+.fd-username > :is(h2,p) { margin:0; }

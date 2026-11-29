@@ -15,6 +15,8 @@ import hmac
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import urllib.request
+import urllib.error
 import math
 import os
 from pathlib import Path
@@ -360,10 +362,14 @@ def global_mutation(body):
     validate_display_commit(body)
     revision = revision_of(body)
     settings = body.get('settings')
-    object_fields(settings, {'demo_enabled', 'demo_hidden', 'network_mode', 'display'}, 'Global settings')
+    object_fields(settings, {'demo_enabled', 'demo_hidden', 'flight_hidden_entries', 'network_mode', 'display'}, 'Global settings')
     for field in ('demo_enabled', 'demo_hidden'):
         if field in settings:
             validate_demos(settings[field])
+    if 'flight_hidden_entries' in settings:
+        hidden = settings['flight_hidden_entries']
+        if not isinstance(hidden, dict) or len(hidden) > 1000 or any(not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', key) or value is not None and type(value) is not bool for key, value in hidden.items()):
+            raise ApiError(422, 'invalid_settings', 'Invalid hidden leaderboard entries.')
     if 'network_mode' in settings and settings['network_mode'] not in ('online', 'offline'):
         raise ApiError(422, 'invalid_settings', 'Global network mode must be online or offline.')
     if 'display' in settings:
@@ -371,6 +377,8 @@ def global_mutation(body):
     def mutate(config):
         display_commit(config, body, STATION_IDS)
         target = config['global']
+        if 'flight_hidden_entries' in settings:
+            apply_demos(target.setdefault('flight_hidden_entries', {}), settings['flight_hidden_entries'])
         target['display'].update(settings.get('display', {}))
         for field in ('demo_enabled', 'demo_hidden'):
             if field in settings:
@@ -546,6 +554,17 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == '/control-api/iframe-defaults' and not url.query:
                 state = self.server.store.state('', self.server.clock())
                 self.json_response(200, {'display':state.get('iframe_defaults')})
+                return
+            if url.path == '/control-api/flight-leaderboard' and not url.query:
+                state = self.server.store.state(self.session_token(), self.server.clock(), None)
+                if not state['authenticated']:
+                    raise ApiError(401, 'authentication_required', 'Unlock staff controls first.')
+                try:
+                    with urllib.request.urlopen('https://reinvent-booth.tmprl-demo.cloud/flightsim/api/flight/leaderboard', timeout=5) as response:
+                        board = json.loads(response.read(262145))
+                    self.json_response(200, board)
+                except (OSError, ValueError):
+                    raise ApiError(503, 'leaderboard_unavailable', 'Shared leaderboard unavailable. Try again when connected.')
                 return
             if url.path != '/control-api/state':
                 raise ApiError(404, 'not_found', 'Control route not found.')

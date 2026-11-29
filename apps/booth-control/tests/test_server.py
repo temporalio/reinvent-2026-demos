@@ -33,6 +33,25 @@ class ControlHttpTests(unittest.TestCase):
         self.start_server()
         self.addCleanup(self.stop_server)
 
+    def test_flight_moderation_is_authenticated_persistent_and_reversible(self):
+        import io
+        from unittest.mock import patch
+        self.assertEqual(self.request('GET', '/control-api/flight-leaderboard')[0], 401)
+        cookie = self.login()
+        board = {'entries': [{'session_id': 'pilot-1', 'name': 'Captain + One!', 'score': 500}]}
+        with patch('server.urllib.request.urlopen', return_value=io.BytesIO(json.dumps(board).encode())):
+            status, result, _ = self.request('GET', '/control-api/flight-leaderboard', cookie=cookie)
+        self.assertEqual((status, result), (200, board))
+        status, result, _ = self.request('PATCH', '/control-api/global', {'revision': 0, 'settings': {'flight_hidden_entries': {'pilot-1': True}}}, cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertTrue(result['global']['flight_hidden_entries']['pilot-1'])
+        self.stop_server()
+        self.start_server()
+        self.assertTrue(self.request('GET', '/control-api/state')[1]['global']['flight_hidden_entries']['pilot-1'])
+        self.assertEqual(self.request('PATCH', '/control-api/global', {'revision': 1, 'settings': {'flight_hidden_entries': {'pilot-1': 'hide'}}}, cookie=cookie)[0], 422)
+        result = self.request('PATCH', '/control-api/global', {'revision': 1, 'settings': {'flight_hidden_entries': {'pilot-1': None}}}, cookie=cookie)[1]
+        self.assertNotIn('pilot-1', result['global']['flight_hidden_entries'])
+
     def start_server(self):
         self.server = ControlServer(('127.0.0.1', 0), self.make_store(), clock=self.clock)
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .01}, daemon=True)

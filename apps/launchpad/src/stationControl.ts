@@ -11,13 +11,13 @@ export type ControlState = {
   iframe_defaults?:DisplaySettings
   display_generations?:Partial<Record<StationId,number>>
   display_previews?:Partial<Record<StationId,DisplaySettings>>
-  global:{demo_enabled:Record<string,boolean>;demo_hidden?:Record<string,boolean>;network_mode:NetworkMode;display:DisplaySettings}
+  global:{flight_hidden_entries?:Record<string,boolean>;demo_enabled:Record<string,boolean>;demo_hidden?:Record<string,boolean>;network_mode:NetworkMode;display:DisplaySettings}
   stations:Record<StationId,StationRecord>
   authenticated:boolean
   device_read_only?:boolean
   server_time:string
 }
-export type GlobalPatch = {demo_enabled?:Record<string,boolean|null>;demo_hidden?:Record<string,boolean|null>;network_mode?:NetworkMode;display?:Partial<DisplaySettings>}
+export type GlobalPatch = {flight_hidden_entries?:Record<string,boolean|null>;demo_enabled?:Record<string,boolean|null>;demo_hidden?:Record<string,boolean|null>;network_mode?:NetworkMode;display?:Partial<DisplaySettings>}
 export type StationPatch = {
   label?:string
   overrides?:{demo_enabled?:Record<string,boolean|null>;demo_hidden?:Record<string,boolean|null>;network_mode?:NetworkMode|null}
@@ -77,7 +77,7 @@ function decodeState(value:unknown):ControlState {
   if(isRecord(generations))extras.display_generations=Object.fromEntries(STATION_IDS.map(id=>[id,Number.isSafeInteger(generations[id])?Number(generations[id]):0]))
   const previews=value.display_previews
   if(isRecord(previews))extras.display_previews=Object.fromEntries(STATION_IDS.filter(id=>display(previews[id])).map(id=>[id,{...DEFAULT_DISPLAY,...previews[id] as DisplaySettings}]))
-  return {...extras,...(value.device_read_only===true?{device_read_only:true}:{}),revision:Number(value.revision),global:{demo_enabled:flags(value.global.demo_enabled),demo_hidden:flags(value.global.demo_hidden??{}),network_mode:value.global.network_mode,display:globalDisplay},stations,authenticated:value.authenticated===true,server_time:typeof value.server_time==='string'?value.server_time:new Date().toISOString()}
+  return {...extras,...(value.device_read_only===true?{device_read_only:true}:{}),revision:Number(value.revision),global:{flight_hidden_entries:isRecord(value.global.flight_hidden_entries)?Object.fromEntries(Object.entries(value.global.flight_hidden_entries).filter(([,v])=>typeof v==='boolean')) as Record<string,boolean>:{},demo_enabled:flags(value.global.demo_enabled),demo_hidden:flags(value.global.demo_hidden??{}),network_mode:value.global.network_mode,display:globalDisplay},stations,authenticated:value.authenticated===true,server_time:typeof value.server_time==='string'?value.server_time:new Date().toISOString()}
 }
 function defaultState():ControlState {
   return {revision:0,global:{demo_enabled:{},network_mode:'online',display:{...DEFAULT_DISPLAY}},stations:Object.fromEntries(STATION_IDS.map(id=>[id,{label:`Mac Mini ${id}`,display:{...DEFAULT_DISPLAY},display_overrides:{},overrides:{demo_enabled:{}},last_seen:null}])) as Record<StationId,StationRecord>,authenticated:false,server_time:new Date().toISOString()}

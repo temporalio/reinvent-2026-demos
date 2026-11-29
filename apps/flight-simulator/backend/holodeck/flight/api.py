@@ -7,7 +7,7 @@ import re
 import uuid
 
 from fastapi import APIRouter, Header, HTTPException
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 from temporalio.client import WorkflowUpdateFailedError
 from temporalio.common import WorkflowIDReusePolicy
 from temporalio.service import RPCError, RPCStatusCode
@@ -15,7 +15,7 @@ from temporalio.service import RPCError, RPCStatusCode
 from ..config import settings
 from ..temporal_client import get_client, wf_id, workflow_ui_url
 from .activities import LEADERBOARD_ID
-from .names import display_name
+from .names import display_name, username_display_name
 from .models import GameEvent, Telemetry
 from .workflows import FlightSessionWorkflow, LeaderboardWorkflow, SessionInput
 
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/flight", tags=["flight"])
 
 @router.get('/capabilities')
 async def capabilities():
-    return {'touch_flight': True, 'cargo_score_loss': True, 'version': 2}
+    return {'touch_flight': True, 'cargo_score_loss': True, 'username_entry': True, 'version': 3}
 
 
 class EventBody(BaseModel):
@@ -52,14 +52,31 @@ class TelemetryBody(BaseModel):
 
 
 class SessionBody(BaseModel):
-    # Required: the booth's lead capture happens before launch.
-    email: str
+    # Email remains accepted for older clients; new flights send only username.
+    email: str = ""
+    username: str = ""
     consent_text_version: str = "unknown"
+
+    @model_validator(mode="after")
+    def _has_pilot_name(self):
+        if not self.username and not self.email:
+            raise ValueError("a username is required to fly")
+        return self
+
+    @field_validator("username")
+    @classmethod
+    def _username(cls, v: str) -> str:
+        v = v.strip()
+        if not 1 <= len(v) <= 25 or not v.isprintable():
+            raise ValueError("choose a printable username of 1 to 25 characters")
+        return v
 
     @field_validator("email")
     @classmethod
     def _looks_like_email(cls, v: str) -> str:
         v = v.strip()
+        if not v:
+            return v
         if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]{2,}", v):
             raise ValueError("a valid email is required to fly")
         return v
@@ -101,7 +118,7 @@ async def create_session(body: SessionBody, x_station: str | None = Header(defau
     _session_workflows[(station, session_id)] = workflow_id
     handle = await client.start_workflow(
         FlightSessionWorkflow.run,
-        SessionInput(session_id=session_id, station=station, email=body.email, consent_text_version=body.consent_text_version),
+        SessionInput(session_id=session_id, station=station, email=body.email, consent_text_version=body.consent_text_version, username=body.username),
         id=workflow_id,
         task_queue=settings.task_queue,
         id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
@@ -110,7 +127,7 @@ async def create_session(body: SessionBody, x_station: str | None = Header(defau
         "session_id": session_id,
         "workflow_id": workflow_id,
         "temporal_ui_url": workflow_ui_url(workflow_id, handle.first_execution_run_id),
-        "name": display_name(body.email, session_id),
+        "name": username_display_name(body.username, session_id) if body.username else display_name(body.email, session_id),
     }
 
 

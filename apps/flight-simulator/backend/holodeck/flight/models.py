@@ -21,10 +21,10 @@ class SessionInput:
     session_id: str
     station: str
     game_ms: int = GAME_MS
-    # Collected before launch (required): the lead is saved when the game
-    # starts, and the leaderboard name is the email's username.
+    # Retained for older Workflow histories; new flights supply username only.
     email: str = ""
     consent_text_version: str = "unknown"
+    username: str = ""
 
 
 @dataclass
