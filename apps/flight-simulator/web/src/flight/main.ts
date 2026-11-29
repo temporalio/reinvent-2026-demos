@@ -20,8 +20,8 @@ let game: Game;
 let lastLeaderboard: LeaderboardView = { entries: [], day_label: 'Today', champions: [], total_games: 0 };
 
 // ---------- static DOM ----------
-// Systems flank the autopiloted view. Tap the view to fire; Temporal and the
-// bottom-right corner holds only a read-only gauge (the admin hot corner).
+// Systems flank the autopiloted view; Temporal activation sits below the HUD metrics.
+// Background taps fire. The bottom-right points-rate gauge is read-only.
 const app = document.getElementById('app')!;
 const stage = h('div', { class: 'fd-stage' });
 const overlay = h('div', { class: 'fd-overlay' });
@@ -38,7 +38,7 @@ const hint = h('div', { class: 'fd-hint' }, 'Autopilot engaged · tap hazards to
 const wfStrip = h('div', { class: 'fd-wf' });
 const sideL = h('div', { class: 'fd-side left' });
 const sideR = h('div', { class: 'fd-side right' });
-const temporalBtn = h('button', { class: 'fd-temporal', 'aria-label': 'Deploy Temporal' });
+const temporalBtn = h('button', { class: 'fd-temporal', 'aria-label': 'Activate Temporal' });
 const gaugeVal = h('div', { class: 'gv' }, '100%');
 const gaugeBar = h('i');
 const gauge = h('div', { class: 'fd-gauge', 'aria-hidden': 'true' }, h('div', { class: 'gl' }, 'Points rate'), gaugeVal, h('div', { class: 'gb' }, gaugeBar));
@@ -60,9 +60,10 @@ const hud = h('div', { class: 'fd-hud' },
   timeBox,
   h('div', { class: 'right' }, h('div', { class: 'lbl' }, 'Hull'), hudHullVal, h('div', { class: 'fd-bar' }, hudHull),
     h('div', { class: 'fd-chips', style: 'justify-content:flex-end' }, chipTaps)),
+  temporalBtn, banner,
 );
 const muteBtn = h('button', { class: 'fd-mute', onclick: () => { muteBtn.textContent = sfx.toggleMute() ? '🔇' : '🔊'; } }, sfx.muted ? '🔇' : '🔊');
-stage.append(vignette, staticFx, cockpit, flash, sweep, banner, hud, reticle, hint, wfStrip, sideL, sideR, temporalBtn, gauge, muteBtn);
+stage.append(vignette, staticFx, cockpit, flash, sweep, hud, reticle, hint, wfStrip, sideL, sideR, gauge, muteBtn);
 
 // ---------- engine ----------
 const engine = new FlightEngine(stage, {
@@ -168,7 +169,7 @@ function renderTemporal(): void {
     tCap.textContent = 'Temporal active';
     tSub.textContent = CONFIG.LOCK_FOR_REST_OF_GAME ? 'All systems durable' : `All systems durable · ${Math.ceil(game.durableLeftMs / 1000)}s`;
   } else if (ready) {
-    tCap.textContent = 'Deploy Temporal';
+    tCap.textContent = 'Activate Temporal';
     tSub.textContent = 'Tap to restore and protect all systems';
   } else {
     tCap.textContent = 'Temporal';
@@ -256,7 +257,7 @@ function newGame(): Game {
       if (!byTemporal) toast(`${SYSTEMS.find((x) => x.id === id)!.name} restored${bonus > 0 ? ` +${bonus} points` : ''}`, 'var(--mint)');
       renderTiles();
     },
-    onCharge: () => { sfx.charge(); showBanner('Temporal ready', 'Tap Deploy Temporal to protect all systems', '#a99fff', false, 2200); },
+    onCharge: () => { sfx.charge(); showBanner('Temporal ready', 'Tap Activate Temporal to protect all systems', '#a99fff', false, 2200); },
     onDeploy: () => {
       sfx.whoosh();
       sweep.classList.remove('on'); void sweep.offsetWidth; sweep.classList.add('on');
@@ -562,7 +563,7 @@ async function toAttract(): Promise<void> {
       h('div', {}, h('span', { class: 'big' }, '✋'), h('b', {}, 'Autopilot'), 'Autopilot steers your ship. Restore Nav when the flight gets erratic.'),
       h('div', {}, h('span', { class: 'big' }, '✦'), h('b', {}, 'Blast'), 'Tap a hazard or enemy to aim and fire. Restore Blasters if weapons fail.'),
       h('div', {}, h('span', { class: 'big' }, '🔧'), h('b', {}, 'Repair'), 'Tap red panels: shields protect hull, engines keep speed, cargo failures lose points.'),
-      h('div', {}, h('span', { class: 'big' }, '✨'), h('b', {}, 'Deploy'), `Every ${CONFIG.THRESHOLD.toLocaleString()} pts, tap Deploy Temporal to protect every system.`)),
+      h('div', {}, h('span', { class: 'big' }, '✨'), h('b', {}, 'Deploy'), `Every ${CONFIG.THRESHOLD.toLocaleString()} pts, tap Activate Temporal to protect every system.`)),
     lbBox,
   ));
   const board = await net.leaderboard();

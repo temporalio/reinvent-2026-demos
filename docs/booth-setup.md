@@ -51,6 +51,11 @@ Cmd-Tab to Terminal and press Ctrl-C to stop the test.
 ```
 
 This prepares containers and installs the supervisor to start Chrome at login.
+Keep the station on `http://127.0.0.1:15103/?station=1&managed=1` (change the
+station number for each Mini). This is the paired gateway: it receives live size,
+position and zoom controls from the laptop while routing demos to the selected
+hosted or local runtime. Opening the public `.cloud` URL directly uses the hosted
+control hub instead of this laptop, so laptop previews will not reach that page.
 Before unplugging the setup keyboard:
 
 - Open Photo Booth once and approve Chrome and macOS camera prompts. If startup
@@ -97,6 +102,14 @@ opens on that station, and progress returns to the laptop.
 Existing stations need one manual `git pull --ff-only` and `./scripts/local.sh`
 to install this updater. Refresh the controller checkout and run its `local.sh`
 too. `--test` creates neither the Desktop icon nor a login item.
+
+## Change a Mini’s station number
+
+Issue a fresh pairing code for the new number on the controller. On the Mini,
+fetch its configuration with that number and run `./scripts/local.sh booth --station N`.
+Update `BOOTH=N` in its `.env` too, so later plain startup uses the same number.
+Select that station in Mission Control. Re-pairing replaces the previous key for
+the selected number; each Mini needs its own number.
 
 ## Check a connection or container problem
 
