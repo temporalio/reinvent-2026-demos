@@ -397,7 +397,7 @@ function result(st: Status): void {
       } }, 'Show still')
     : null;
   screen(
-    header('Greetings, space traveler!', st.stage==='done' ? `Your strip has been emailed to ${st.email}` : `Your strip is ready. We’ll email it to ${st.email}.`),
+    header('Greetings, space traveler!', st.stage==='done' ? `Your strip has been emailed to ${st.email || email}` : `Your strip is ready. We’ll email it to ${st.email || email}.`),
     h('div', { class: 'pb-split pb-result' },
       img,
       h('div', { class: 'pb-side' },
