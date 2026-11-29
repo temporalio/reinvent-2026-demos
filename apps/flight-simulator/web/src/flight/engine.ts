@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { ObstacleKind, Scenario } from './scenarios';
 import type { HitKind } from './game';
+import { touchTarget } from './touchAim';
 
 /**
  * Free-flight renderer. The ship has a real position and orientation in world
@@ -68,7 +69,9 @@ interface Enemy {
   fireAcc: number;
 }
 
-interface Bolt { mesh: THREE.Mesh; active: boolean; vel: THREE.Vector3; life: number; enemy: boolean; origin: THREE.Vector3 }
+interface ShotTarget { position: THREE.Vector3; radius: number; active: () => boolean }
+
+interface Bolt { target?: ShotTarget; mesh: THREE.Mesh; active: boolean; vel: THREE.Vector3; life: number; enemy: boolean; origin: THREE.Vector3 }
 
 /** Hazards appear ~this many seconds ahead of the ship (so turning can't dodge them by accident). */
 const ARRIVE_S = 2.8;
@@ -514,13 +517,19 @@ export class FlightEngine {
     e.vel.copy(this.forward).multiplyScalar(this.speed * 0.4).addScaledVector(this.right, -e.side * 30);
   }
 
-  /** Fire the blaster from alternating wing guns, with a little aim assist. */
+  /** Fire immediately; finger taps get broad screen-space assistance on moving targets. */
   fire(aim?: {x:number;y:number}): void {
     const b = this.bolts.find((x) => !x.active && !x.enemy);
     if (!b) return;
     this.gunSide *= -1;
     const origin = _w.copy(this.pos).addScaledVector(this.right, this.gunSide * 0.9).addScaledVector(this.up, -0.6).addScaledVector(this.forward, 1.5);
-    const dir = aim
+    const candidates: ShotTarget[] = aim ? [
+      ...this.enemies.filter(e=>e.active).map(e=>({position:e.pos,radius:2.4,active:()=>e.active})),
+      ...this.active.filter(o=>o.kind!=='ring' && o.kind!=='bolt').map(o=>({position:o.obj.position,radius:o.r,active:()=>o.active})),
+    ] : [];
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    b.target = aim ? touchTarget(aim, this.camera, rect.width, rect.height, candidates) : undefined;
+    const dir = b.target ? new THREE.Vector3().subVectors(b.target.position, origin).normalize() : aim
       ? new THREE.Vector3(aim.x, aim.y, 0.5).unproject(this.camera).sub(this.camera.position).normalize()
       : this.aimDir(origin);
     b.active = true; b.mesh.visible = true; b.life = 1.3; b.enemy = false;
@@ -760,6 +769,11 @@ export class FlightEngine {
     for (const b of this.bolts) {
       if (!b.active) continue;
       b.life -= dt;
+      if (!b.enemy && b.target?.active()) {
+        const dir = new THREE.Vector3().subVectors(b.target.position, b.mesh.position).normalize();
+        b.vel.copy(dir).multiplyScalar(300 + this.speed);
+        b.mesh.quaternion.setFromUnitVectors(Y, dir);
+      }
       prev.copy(b.mesh.position);
       b.mesh.position.addScaledVector(b.vel, dt);
       if (b.life <= 0) { b.active = false; b.mesh.visible = false; if (!b.enemy) this.events.onMiss(); continue; }
@@ -773,7 +787,7 @@ export class FlightEngine {
         continue;
       }
       for (const e of this.enemies) {
-        if (e.active && segDist(e.pos, prev, b.mesh.position) < 2.4) {
+        if (e.active && segDist(e.pos, prev, b.mesh.position) < 3.6) {
           b.active = false; b.mesh.visible = false;
           const range = e.pos.distanceTo(b.origin);
           this.explodeEnemy(e);
@@ -785,7 +799,7 @@ export class FlightEngine {
       for (let i = this.active.length - 1; i >= 0; i--) {
         const o = this.active[i];
         if (o.kind === 'ring' || o.kind === 'bolt') continue;
-        if (segDist(o.obj.position, prev, b.mesh.position) < o.r + 0.5) {
+        if (segDist(o.obj.position, prev, b.mesh.position) < o.r + 1) {
           b.active = false; b.mesh.visible = false;
           this.burst(o.obj.position.clone(), new THREE.Color(o.kind === 'mine' ? 0xff5a3a : 0xffc080), o.kind === 'mine' ? 120 : 60, o.kind === 'mine' ? 16 : 10);
           this.events.onDestroy(o.kind, o.r, o.obj.position.distanceTo(b.origin));
