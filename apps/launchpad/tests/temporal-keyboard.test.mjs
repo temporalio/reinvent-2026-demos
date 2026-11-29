@@ -12,9 +12,10 @@ test('loaded workflow frames receive one booth keyboard without replacing their 
  vm.runInNewContext(code,{exports})
  const frame={contentDocument:doc}
  exports.styleTemporalFrame(frame);exports.styleTemporalFrame(frame)
- assert.equal(children.length,3)
- assert.equal(children.find(node=>node.tag==='script').src,'/booth/touch-keyboard.js')
+ assert.equal(children.length,4)
+ assert.equal(children.find(node=>node.id==='booth-temporal-keyboard').src,'/booth/touch-keyboard.js')
  assert.equal(children.find(node=>node.tag==='link').href,'/booth/keyboard.css')
+ assert.equal(children.find(node=>node.id==='booth-temporal-drag-scroll').src,'/booth/drag-scroll.js')
  assert.equal(frame.contentDocument,doc)
 })
 
