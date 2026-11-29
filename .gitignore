@@ -24,3 +24,6 @@ tmp/
 *.pem
 *.key
 .DS_Store
+
+# Local attendee review copies when this checkout itself is ~/riv.
+/photos/

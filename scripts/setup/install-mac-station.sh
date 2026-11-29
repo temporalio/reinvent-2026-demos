@@ -56,7 +56,7 @@ if os.environ['BOOTH_DRY_RUN']=='true':
 else:
  os.umask(0o077)
  support=Path(os.environ['BOOTH_SUPPORT_DIR']);support.mkdir(parents=True,exist_ok=True)
- p.update(hosted=os.environ['BOOTH_HOSTED_ORIGIN'],local=os.environ['BOOTH_LOCAL_ORIGIN'],listen=os.environ['BOOTH_LISTEN_ADDR'],repo=os.environ['BOOTH_REPO_DIR'],docker=os.environ['BOOTH_DOCKER_BIN'],chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',support=str(support))
+ p.update(photo_archive=str(Path.home()/'riv'/'photos'),hosted=os.environ['BOOTH_HOSTED_ORIGIN'],local=os.environ['BOOTH_LOCAL_ORIGIN'],listen=os.environ['BOOTH_LISTEN_ADDR'],repo=os.environ['BOOTH_REPO_DIR'],docker=os.environ['BOOTH_DOCKER_BIN'],chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',support=str(support))
  config=support/'config.json';config.write_text(json.dumps(p,indent=2)+'\n');config.chmod(0o600)
 PY
 if "$booth_dry";then exit 0;fi

@@ -202,3 +202,38 @@ If a flight cannot submit its score, the result screen says **Score saved on thi
 A disconnected control laptop does not prevent an online flight from using the hosted API or Temporal. Controller traffic and hosted flight start, telemetry, finish and leaderboard traffic use separate routes.
 
 If the Temporal flight session cannot start, visitors can retry or explicitly choose **Play on this browser only**. Browser-only play remains available without the control laptop or flight service, and clearly states that it does not use Temporal or submit a shared score.
+
+## Local Photo Booth review copies
+
+Supervisor v7 keeps both the captured portrait and finished JPEG strip on each
+Mini, independently of the control laptop:
+
+```
+~/riv/photos/YYYY-MM-DD/<capture-id>/original.jpg
+~/riv/photos/YYYY-MM-DD/<capture-id>/strip.jpg
+```
+
+The date uses the Mini's local calendar. The original is the cropped, mirrored
+portrait submitted to generation, rather than the camera's uncropped sensor image.
+Retakes get separate folders; a capture abandoned before generation keeps only
+its original. New folders and files are private to the macOS account. Photo folders
+are ignored by Git when the checkout itself is `~/riv`.
+
+The attendee sees a local-retention notice before capture. The supervisor saves the
+original immediately and records the session without an email address. It polls
+the backend that accepted that session for the finished strip, even after the
+attendee leaves the screen or Chrome/supervisor restarts. A temporary network or
+write failure is retried; failed local copies do not block generation or email.
+The gateway does not expose saved images through HTTP. Review them in Finder.
+
+Files remain until staff deletes them. Check available disk space during the event.
+Delete a completed capture's folder to remove both copies and its session metadata;
+deleting a pending folder also stops its strip retrieval. No automatic cleanup runs.
+The archive contains no individual generated frames or animated GIF.
+
+Use **Update & Restart Booth** on each Mini once to install v7 and rebuild its local
+Photo Booth frontend. An updated hosted page by itself cannot write files to a Mac;
+the native supervisor and its `http://127.0.0.1:15103` gateway must be running.
+The installer sets `photo_archive` to `~/riv/photos`, and v7 uses that same default
+for an existing configuration without the field. Reboot/camera/physical disk checks
+must still be performed on each event Mini.

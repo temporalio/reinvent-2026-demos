@@ -28,19 +28,20 @@ import (
 	"time"
 )
 
-const version = "6"
+const version = "7"
 
 type Config struct {
-	Station string `json:"station"`
-	Key     string `json:"key"`
-	Hub     string `json:"hub"`
-	Hosted  string `json:"hosted"`
-	Local   string `json:"local"`
-	Repo    string `json:"repo"`
-	Docker  string `json:"docker"`
-	Chrome  string `json:"chrome"`
-	Support string `json:"support"`
-	Listen  string `json:"listen"`
+	PhotoArchive string `json:"photo_archive,omitempty"`
+	Station      string `json:"station"`
+	Key          string `json:"key"`
+	Hub          string `json:"hub"`
+	Hosted       string `json:"hosted"`
+	Local        string `json:"local"`
+	Repo         string `json:"repo"`
+	Docker       string `json:"docker"`
+	Chrome       string `json:"chrome"`
+	Support      string `json:"support"`
+	Listen       string `json:"listen"`
 }
 type Status struct {
 	Mode           string `json:"mode"`
@@ -72,6 +73,8 @@ type envelope struct {
 	Signature string `json:"signature"`
 }
 type Agent struct {
+	reviewMu    sync.Mutex
+	reviewWake  chan struct{}
 	cfg         Config
 	mu          sync.RWMutex
 	status      Status
@@ -513,6 +516,10 @@ func (a *Agent) handler() http.Handler {
 			a.connection(w, r)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, "/station-photos/") {
+			a.reviewHandler(w, r)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, "/control-api/") {
 			hub.ServeHTTP(w, r)
 			return
@@ -650,7 +657,17 @@ func main() {
 		log.Fatal("Cannot read station configuration")
 	}
 	var cfg Config
-	if json.Unmarshal(raw, &cfg) != nil || validate(cfg) != nil {
+	if json.Unmarshal(raw, &cfg) != nil {
+		log.Fatal("Invalid station configuration")
+	}
+	if cfg.PhotoArchive == "" {
+		home, e := os.UserHomeDir()
+		if e != nil {
+			log.Fatal("Cannot locate local photo folder")
+		}
+		cfg.PhotoArchive = filepath.Join(home, "riv", "photos")
+	}
+	if !filepath.IsAbs(cfg.PhotoArchive) || validate(cfg) != nil {
 		log.Fatal("Invalid station configuration")
 	}
 	if err = os.MkdirAll(cfg.Support, 0700); err != nil {
@@ -674,7 +691,7 @@ func main() {
 	}
 	defer file.Close()
 	log.SetOutput(file)
-	a := &Agent{cfg: cfg, client: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}, commands: make(chan command, 1), simulate: *simulate, status: Status{Mode: "starting", Preference: "auto", Version: version}}
+	a := &Agent{cfg: cfg, client: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}, commands: make(chan command, 1), reviewWake: make(chan struct{}, 1), simulate: *simulate, status: Status{Mode: "starting", Preference: "auto", Version: version}}
 	if b, e := os.ReadFile(filepath.Join(cfg.Support, "control-hub.json")); e == nil {
 		var saved struct {
 			Hub string `json:"hub"`
@@ -709,6 +726,7 @@ func main() {
 	defer cancel()
 	defer a.stopBrowser()
 	go a.poll(ctx)
+	go a.reviewLoop(ctx)
 	if err = a.apply(a.snapshot().Preference, true); err != nil {
 		a.setError(err.Error())
 	}

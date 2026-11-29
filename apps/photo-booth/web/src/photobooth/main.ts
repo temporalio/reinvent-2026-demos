@@ -8,6 +8,7 @@ import { onScreenKeyboard } from '../shared/keyboard';
 import { CONSENT_TEXT_VERSION, consentNote } from '../shared/consent';
 import { openCamera, type CameraSource } from './camera';
 import { shutter, tick } from './sound';
+import { PhotoReviewArchive } from './reviewArchive';
 
 // Flow: camera → countdown → review → generation + email entry → finished strip.
 
@@ -55,6 +56,9 @@ let photo = '';
 let email = '';
 let cleanups: (() => void)[] = [];
 let disposed=false;
+let captureID: string | null = null;
+const archiveNote = h('p', {class:'consent', role:'status'});
+const archive = new PhotoReviewArchive(undefined, message => { archiveNote.textContent = message; });
 window.addEventListener('pagehide',()=>{
   disposed=true;
   cleanups.splice(0).forEach(cleanup=>cleanup());
@@ -67,7 +71,7 @@ function screen(...children: (Node | null)[]): HTMLElement {
   cleanups.forEach((c) => c());
   cleanups = [];
   if(window.parent!==window)window.parent.postMessage({type:'booth:photobooth-stage',result:children.some(child=>child instanceof HTMLElement && child.classList.contains('pb-result'))},location.origin);
-  return mount(root, h('div', { class: 'screen fade-in', style: 'align-items:center' }, ...children));
+  return mount(root, h('div', { class: 'screen fade-in', style: 'align-items:center' }, ...children, archiveNote));
 }
 
 function later(fn: () => void, ms: number): void {
@@ -76,6 +80,8 @@ function later(fn: () => void, ms: number): void {
 }
 
 function reset(): void {
+  captureID = null;
+  archive.reset();
   retakesLeft = 1;
   photo = '';
   email = '';
@@ -166,6 +172,7 @@ async function countdown(): Promise<void> {
   count.replaceChildren();
   shutter();
   photo = camera!.capture();
+  captureID = archive.capture(photo);
   const flash = h('div', { class: 'pb-flash' });
   document.body.append(flash);
   setTimeout(() => flash.remove(), 650);
@@ -229,9 +236,11 @@ function review(): void {
 
 // ---------- 5. Submit (local-first on the server) ----------
 async function submit(): Promise<void> {
+  const localCapture = captureID;
   screen(header('Beaming…', 'Saving your photo'));
   try {
     const s = await api<Started>('/photobooth/sessions', { image: photo, wait_for_email:true, consent_text_version: CONSENT_TEXT_VERSION });
+    if (localCapture) void archive.follow(localCapture, s.session_id);
     camera?.stop(); camera=null; photo='';
     processing(s);
   } catch (e) {
@@ -253,9 +262,11 @@ function legacyRecipient(message=''):void {
   cleanups.push(kb.destroy);
 }
 async function submitWithRecipient():Promise<void> {
+  const localCapture = captureID;
   screen(header('Starting your adventures', 'Saving your photo and email.'));
   try {
     const started=await api<Started>('/photobooth/sessions',{image:photo,email,consent_text_version:CONSENT_TEXT_VERSION});
+    if (localCapture) void archive.follow(localCapture, started.session_id);
     photo='';
     if(started.spooled)saved();else processing(started,true);
   }catch{legacyRecipient('We couldn’t connect to the photo service. Please try again; your portrait is still here.');}
@@ -365,6 +376,7 @@ function processing(s: Started, recipientAccepted=false): void {
 
 // ---------- 7. Result ----------
 function result(st: Status): void {
+  if (captureID) void archive.refresh(captureID);
   let animated = !!st.animated_url;
   // The backend returns /media/... URLs, relative to the app's own prefix.
   const img = h('img', { class: 'pb-strip', src: withBase((animated ? st.animated_url : st.strip_url) ?? ''), alt: 'Your photo strip' });
