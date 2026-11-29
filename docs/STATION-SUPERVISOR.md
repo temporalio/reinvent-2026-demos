@@ -196,3 +196,9 @@ Manual flight repairs earn up to 1,000 points, falling linearly to zero over thr
 Flight Simulator asks for a public pilot name of up to 25 characters, including spaces and punctuation. New flights do not collect email or save email leads. The existing basic name filter still substitutes a neutral callsign for blocked names.
 
 On the control laptop, unlock staff settings and use **Flight leaderboard → Load / refresh leaderboard**. **Hide entry** removes that flight from all paired booth leaderboard displays, including previous-day podiums; **Show entry** restores it. Settings persist on the controller and booths cache the last received moderation list. Connected leaderboard screens check for changes every three seconds. This hides public display entries without deleting scores or Workflow records. The shared-board loader requires internet; separate offline fallback boards are outside this control. Update the laptop controller and each Mini before using it.
+
+If a flight cannot submit its score, the result screen says **Score saved on this browser only**. **Staff connection status** distinguishes a failed session start from a failed score submission and shows an HTTP status when available. Unsubmitted browser scores remain visible in a separate **Saved on this browser** section after the shared leaderboard reconnects. They are not represented as shared rankings or automatically uploaded. Browser storage is specific to its origin and browser profile.
+
+A disconnected control laptop does not prevent an online flight from using the hosted API or Temporal. Controller traffic and hosted flight start, telemetry, finish and leaderboard traffic use separate routes.
+
+If the Temporal flight session cannot start, visitors can retry or explicitly choose **Play on this browser only**. Browser-only play remains available without the control laptop or flight service, and clearly states that it does not use Temporal or submit a shared score.

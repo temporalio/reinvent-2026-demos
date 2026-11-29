@@ -382,7 +382,7 @@ async function endGame(): Promise<void> {
   const summaryBox = h('div', { class: 'fd-payoff' }, h('p', { class: 'dim' }, 'Asking the workflow what it did…'));
   const rankLine = h('p', { class: 'fd-rankline' }, 'Posting your score…');
   const boardBtn = h('button', { class: 'btn big mint', disabled: true, onclick: () => showLeaderboard(result) }, 'See the leaderboard');
-  let result: { rank: number | null; score: number; name: string } = { rank: null, score: s.score, name: net.name };
+  let result: { rank: number | null; score: number; name: string; shared?:boolean } = { rank: null, score: s.score, name: net.name };
   const token = setOverlay(h('div', { class: 'fd-screen dim fade-in fd-over' },
     h('p', { class: 'temporal-badge' }, `Mission complete · ${net.name}`),
     h('div', { class: 'fd-final' }, s.score.toLocaleString()),
@@ -402,8 +402,8 @@ async function endGame(): Promise<void> {
   const finishing = net.finish(s).then(async (r) => {
     result = r;
     lastLeaderboard = await net.leaderboard();
-    if (!lastLeaderboard.entries.length) lastLeaderboard = { ...lastLeaderboard, entries: r.top };
-    rankLine.textContent = r.rank ? `You’re #${r.rank} today!` : 'Not in today’s top 10 yet. One more run?';
+    rankLine.textContent = r.shared===false ? 'Score saved on this browser only. It could not be posted to the shared leaderboard.' : r.rank ? `You’re #${r.rank} today!` : 'Not in today’s top 10 yet. One more run?';
+    if(r.shared===false){const failure=net.scoreFailure;rankLine.after(h('details',{},h('summary',{},'Staff connection status'),h('p',{},failure?`${failure.stage} failed (${failure.status ? `HTTP ${failure.status}` : 'network or timeout'}).`:'No shared flight session was available.')));}
     boardBtn.disabled = false;
   });
   const summary = await waitForSummary();
@@ -449,23 +449,26 @@ function renderPayoff(sm: ActivitySummary | null): HTMLElement {
 
 const stat = (k: string, v: string | number) => h('div', {}, h('div', { class: 'k' }, k), h('div', { class: 'v' }, String(v)));
 
-async function askUsernameToFly(): Promise<void> {
+async function askUsernameToFly(localOnly = false): Promise<void> {
   setOverlay(h('div',{class:'fd-screen'},h('h2',{},'Checking your ship…')));
-  if(!await net.supportsTouchFlight()){
+  if(!localOnly && !await net.supportsTouchFlight()){
+    net.scoreFailure={stage:"Temporal connection check",status:null};
     setOverlay(h('div',{class:'fd-screen'},h('h2',{},'Flight Deck is not ready'),
       h('p',{},'Please ask booth staff for help or choose another mission.'),
       h('details',{},h('summary',{},'Staff setup'),h('p',{},'Touch flight and cargo loss require the updated Flight Simulator API and worker. Deploy the matching backend, or use the prepared local runtime for rehearsal.')),
+      h('button',{class:'btn big mint',onclick:()=>void askUsernameToFly(true)},'Play on this browser only'),
+      h('p',{},'Browser-only play does not use Temporal. Scores stay in this browser.'),
       h('button',{class:'btn ghost',onclick:()=>void toAttract()},'Back')));
     return;
   }
   const kb = onScreenKeyboard({
     mode: 'text', textPunctuation:true, placeholder: 'Choose your pilot name', maxLength:25, submitLabel:'Fly',
     validate:value=>value.trim() ? null : 'Enter a pilot name to fly.',
-    onSubmit:username=>void launch(username.trim()),
+    onSubmit:username=>void (localOnly?launchBrowserOnly(username.trim()):launch(username.trim())),
   });
   setOverlay(h('div', {class:'fd-screen fd-username dim fade-in'},
     h('h2',{},'Choose your pilot name'),
-    h('p',{class:'dim'},'Up to 25 characters. Spaces and punctuation welcome. This name appears on the public leaderboard.'),
+    h('p',{class:'dim'},localOnly?'Browser-only flight: scores stay on this browser and Temporal is not used.':'Up to 25 characters. Spaces and punctuation welcome. This name appears on the public leaderboard.'),
     h('div',{class:'fd-kb'},kb.el),
     h('button',{class:'btn ghost',onclick:()=>void toAttract()},'Back'),
   ));
@@ -475,29 +478,44 @@ async function askUsernameToFly(): Promise<void> {
 async function launch(username: string): Promise<void> {
   setOverlay(h('div', { class: 'fd-screen dim' }, h('h2', {}, 'Preparing your ship…'),
     h('p', { class: 'dim' }, 'Starting your flight workflow')));
-  await net.createSession(username);
+  if(!await net.createSession(username)){
+    setOverlay(h('div',{class:'fd-screen fd-username dim'},
+      h('h2',{},'Temporal flight connection unavailable'),
+      h('p',{},'Retry to save your flight with Temporal, or play on this browser only. Browser-only scores will not appear on the shared leaderboard.'),
+      h('button',{class:'btn big mint',onclick:()=>void launch(username)},'Retry Temporal connection'),
+      h('button',{class:'btn ghost',onclick:()=>void launchBrowserOnly(username)},'Play on this browser only'),
+      h('button',{class:'btn ghost',onclick:()=>void toAttract()},'Back')));
+    return;
+  }
   updateWfStrip();
   await startGame();
 }
 
-function showLeaderboard(r: { rank: number | null; score: number; name: string }): void {
+async function launchBrowserOnly(username:string):Promise<void>{
+  net.useBrowserOnly(username);
+  updateWfStrip();
+  await startGame();
+  showBanner('Browser-only flight','No Temporal session · scores stay on this browser','#ffe600',false,5000);
+}
+
+function showLeaderboard(r: { rank: number | null; score: number; name: string; shared?:boolean }): void {
   const { rank, score, name } = r;
   mode = 'leaderboard';
   if(net.workflowUrl && parent!==window)parent.postMessage({type:'booth:workflow',url:net.workflowUrl},location.origin);
   setOverlay(h('div', { class: 'fd-screen fd-leaderboard dim fade-in' },
-    h('h2', {}, rank ? `You placed #${rank}!` : 'Not quite the top 10'),
+    h('h2', {}, r.shared===false ? 'Score saved on this browser' : rank ? `You placed #${rank}!` : 'Not quite the top 10'),
     h('p', { class: 'dim' }, rank ? `${name} · ${score.toLocaleString()} pts` : `${score.toLocaleString()} pts. One more run?`),
-    leaderboardBlock(lastLeaderboard, rank),
+    leaderboardBlock(lastLeaderboard, r.shared===false ? null : rank),
     h('div', { class: 'row', style: 'justify-content:center' },
       h('button', { class: 'btn big mint', onclick: () => askUsernameToFly() }, 'Fly again'),
       h('button', { class: 'btn ghost', onclick: () => void toAttract() }, 'Done')),
   ));
 }
 
-function leaderboardTable(entries: LeaderboardEntry[], highlightRank: number | null = null): HTMLElement {
+function leaderboardTable(entries: LeaderboardEntry[], highlightRank: number | null = null, emptyText = "No shared scores yet today."): HTMLElement {
   const rows = entries.length
     ? entries.map((e, i) => h('tr', { class: i + 1 === highlightRank ? 'me' : '', 'data-flight-session':e.session_id }, h('td', {}, `${i + 1}`), h('td', {}, e.name), h('td', {}, e.score.toLocaleString())))
-    : [h('tr', { class: 'empty' }, h('td', { colspan: 3 }, 'No pilots yet today. Be the first!'))];
+    : [h('tr', { class: 'empty' }, h('td', { colspan: 3 }, emptyText))];
   return h('table', { class: 'fd-lb' }, h('tbody', {}, ...rows));
 }
 
@@ -516,7 +534,11 @@ function championsBlock(champions: DayPodium[]): HTMLElement | null {
 function leaderboardBlock(v: LeaderboardView, highlightRank: number | null = null): HTMLElement {
   return h('div', { class: 'fd-board' },
     h('h3', { style: 'color:var(--amber)' }, `Top 10 · ${v.day_label || 'Today'}`),
-    leaderboardTable(v.entries, highlightRank),
+    leaderboardTable(v.entries, highlightRank, v.day_label.includes("(offline)") ? "No scores saved on this browser yet." : "No shared scores yet today."),
+    v.local_entries?.length ? h('section',{class:'fd-local-scores'},
+      h('h3',{},'Saved on this browser'),
+      h('p',{class:'dim'},'These scores did not reach the shared leaderboard.'),
+      leaderboardTable(v.local_entries)) : null,
     championsBlock(v.champions));
 }
 
