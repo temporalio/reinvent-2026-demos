@@ -51,3 +51,9 @@ def display_name(email: str, seed: str) -> str:
     """Name to show on the board: the email username, or a callsign if it's blocked/empty."""
     name = username_from_email(email or "")
     return name if name and not is_offensive(name) else callsign(seed)
+
+
+def username_display_name(username: str, seed: str) -> str:
+    """Preserve spaces and punctuation in the chosen public name."""
+    name = username.strip()[:25]
+    return name if name and name.isprintable() and not is_offensive(name) else callsign(seed)

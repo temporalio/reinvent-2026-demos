@@ -6,6 +6,7 @@ export interface KeyboardOptions {
   mode?: KeyboardMode;
   placeholder?: string;
   maxLength?: number;
+  textPunctuation?: boolean;
   initial?: string;
   submitLabel?: string;
   /** Return an error string to block submit, or null when valid. */
@@ -75,7 +76,7 @@ export function onScreenKeyboard(opts: KeyboardOptions): { el: HTMLElement; valu
 
   // Email mode: backspace leads the shortcut row (top-left, next to @).
   const shortcuts = mode !== 'initials'
-    ? h('div', { class: 'osk-row shortcuts touch-keyboard-row' }, backKey(), ...EMAIL_SHORTCUTS.map((s) => h('button', { class: 'osk-key fn', onclick: () => type(s) }, s)))
+    ? h('div', { class: 'osk-row shortcuts touch-keyboard-row' }, backKey(), ...(!opts.textPunctuation ? EMAIL_SHORTCUTS : ['.', ',', '!', '?', '-', '_', '+',  '@', "'"]).map((s) => h('button', { class: 'osk-key fn', onclick: () => type(s) }, s)))
     : null;
 
   const bottom = mode === 'email' ? null : h('div', { class: 'osk-row touch-keyboard-row' },

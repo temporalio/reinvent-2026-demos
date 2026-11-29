@@ -12,7 +12,7 @@ export interface GameEvent { type: string; t_ms: number; kind?: string; value?: 
 export interface GameHooks {
   onScenario: (s: Scenario) => void;
   onBreak: (id: SystemId) => void;
-  onRepair: (id: SystemId, byTemporal: boolean) => void;
+  onRepair: (id: SystemId, byTemporal: boolean, bonus?: number) => void;
   onCharge: (charges: number) => void;
   onDeploy: () => void;
   onDurableEnd: () => void;
@@ -60,6 +60,9 @@ export class Game {
   kills = 0;
   enemyKills = 0;
   shots = 0;
+  misses = 0;
+  /** Resolved shots only: bolts still in flight do not count as misses. */
+  get accuracy(): number { const hits = this.kills + this.enemyKills; return hits + this.misses ? hits / (hits + this.misses) : 0.5; }
   /** Consecutive blaster hits without a miss (feeds the streak bonus). */
   streak = 0;
   bestStreak = 0;
@@ -245,7 +248,7 @@ export class Game {
 
   shot(): boolean { if(!this.canFire)return false;this.shots++;this.log('fire_blaster');return true; }
   /** A bolt expired without hitting anything: the accuracy streak resets. */
-  missed(): void { this.streak = 0; }
+  missed(): void { this.misses++; this.streak = 0; }
 
   private streakBonus(): number {
     this.streak++;
@@ -271,6 +274,12 @@ export class Game {
     return pts;
   }
 
+  /** Remaining timed repair bonus. Unknown failure times after restore earn none. */
+  repairBonusRemaining(id: SystemId): number {
+    const at = this.brokeAt[id];
+    return at === undefined ? 0 : Math.max(0, Math.min(1, 1 - (this.elapsedMs - at) / CONFIG.REPAIR_BONUS_MS));
+  }
+
   /** One tap on a broken system tile. Returns true when it is fixed. */
   tapRepair(id: SystemId): boolean {
     const s = this.systems[id];
@@ -280,10 +289,9 @@ export class Game {
     if (s.progress >= s.need) {
       this.systems[id] = { broken: false, progress: 0, need: 1 };
       this.repairs++;
-      // Quick repairs pay: full bonus if fixed within a second, fading to 0 by 8s.
-      const secs = (this.elapsedMs - (this.brokeAt[id] ?? this.elapsedMs)) / 1000;
-      this.addScore(CONFIG.REPAIR_SPEED_POINTS * Math.max(0, 1 - Math.max(0, secs - 1) / 7));
-      this.hooks.onRepair(id, false);
+      const bonus = Math.round(CONFIG.REPAIR_SPEED_POINTS * this.repairBonusRemaining(id));
+      this.addScore(bonus);
+      this.hooks.onRepair(id, false, bonus);
       return true;
     }
     return false;

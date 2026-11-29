@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-const version = "5"
+const version = "6"
 
 type Config struct {
 	Station string `json:"station"`
@@ -81,6 +81,7 @@ type Agent struct {
 	commands    chan command
 	repairs     map[string][]time.Time
 	hubSeen     time.Time
+	hubOverride string
 	simulate    bool
 }
 
@@ -203,7 +204,7 @@ func (a *Agent) pollOnce() (*command, error) {
 	content, _ := json.Marshal(envelope{at, nonce, raw, sign(key, "POST", path, at, nonce, raw)})
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "POST", a.cfg.Hub+path, bytes.NewReader(content))
+	req, _ := http.NewRequestWithContext(ctx, "POST", a.hubOrigin()+path, bytes.NewReader(content))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := a.client.Do(req)
 	if err != nil {
@@ -478,13 +479,15 @@ func localLaunchpadPath(path string) bool {
 
 func (a *Agent) handler() http.Handler {
 	online, local := proxy(a.cfg.Hosted), proxy(a.cfg.Local)
-	hubURL, _ := url.Parse(a.cfg.Hub)
+	hubURL, _ := url.Parse(a.hubOrigin())
 	hub := httputil.NewSingleHostReverseProxy(hubURL)
 	hub.Transport = &http.Transport{Proxy: nil, MaxIdleConnsPerHost: 8, IdleConnTimeout: 30 * time.Second, ResponseHeaderTimeout: 4 * time.Second}
 	hd := hub.Director
 	hub.Director = func(r *http.Request) {
 		originalHost := r.Host
 		hd(r)
+		u, _ := url.Parse(a.hubOrigin())
+		r.URL.Scheme, r.URL.Host = u.Scheme, u.Host
 		r.Host = originalHost
 		r.Header.Set("X-Forwarded-Proto", "http")
 	}
@@ -504,6 +507,10 @@ func (a *Agent) handler() http.Handler {
 			q.Set("managed", "1")
 			q.Set("station", a.cfg.Station)
 			http.Redirect(w, r, r.URL.Path+"?"+q.Encode(), http.StatusTemporaryRedirect)
+			return
+		}
+		if r.URL.Path == "/station-connection" || r.URL.Path == "/station-connection/settings" {
+			a.connection(w, r)
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/control-api/") {
@@ -668,6 +675,14 @@ func main() {
 	defer file.Close()
 	log.SetOutput(file)
 	a := &Agent{cfg: cfg, client: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}, commands: make(chan command, 1), simulate: *simulate, status: Status{Mode: "starting", Preference: "auto", Version: version}}
+	if b, e := os.ReadFile(filepath.Join(cfg.Support, "control-hub.json")); e == nil {
+		var saved struct {
+			Hub string `json:"hub"`
+		}
+		if json.Unmarshal(b, &saved) == nil && validHub(saved.Hub) {
+			a.hubOverride = saved.Hub
+		}
+	}
 	if b, e := os.ReadFile(filepath.Join(cfg.Support, "state.json")); e == nil {
 		var saved diskState
 		if json.Unmarshal(b, &saved) == nil && (saved.Preference == "auto" || saved.Preference == "online" || saved.Preference == "offline") {

@@ -27,6 +27,7 @@ export interface FrameInput {
   sensorsBroken: boolean;
   durable: boolean;
   autopilot: boolean;
+  ringChance?: number;
   warp: number; // 0..1 extra streak (countdown / Temporal deploy)
 }
 
@@ -52,6 +53,7 @@ interface Obstacle {
   /** Bolts: the axis the lightning bar lies along. */
   axis?: THREE.Vector3;
   prevAhead: number;
+  pursue?: boolean;
 }
 
 interface Enemy {
@@ -150,6 +152,8 @@ export class FlightEngine {
   private enemies: Enemy[] = [];
   private bolts: Bolt[] = [];
   private spawnAcc = 0;
+  private asteroidAcc = 0;
+  private minefield = false;
   private enemyAcc = 0;
   private t = 0;
   private shake = 0;
@@ -366,6 +370,8 @@ export class FlightEngine {
           s.position.copy(dir).multiplyScalar(0.95);
           s.quaternion.setFromUnitVectors(Y, dir);
           g.add(s);
+          const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), this.mats.redGlow);
+          beacon.position.copy(dir).multiplyScalar(1.35); g.add(beacon);
         }
         obj = g; r = 1.3;
         break;
@@ -416,7 +422,7 @@ export class FlightEngine {
 
   private buildPools(): void {
     for (let i = 0; i < 6; i++) this.rockGeos.push(asteroidGeometry(i * 13.7 + 2));
-    const sizes: Record<ObstacleKind, number> = { asteroid: 40, debris: 25, mine: 14, ring: 10, bolt: 6 };
+    const sizes: Record<ObstacleKind, number> = { asteroid: 40, debris: 25, mine: 80, ring: 10, bolt: 6 };
     for (const [kind, n] of Object.entries(sizes) as [ObstacleKind, number][]) {
       const arr: Obstacle[] = [];
       for (let i = 0; i < n; i++) arr.push(this.makeObstacle(kind, i));
@@ -446,7 +452,8 @@ export class FlightEngine {
     for (const e of this.enemies) { e.active = false; e.obj.visible = false; }
     for (const b of this.bolts) { b.active = false; b.mesh.visible = false; }
     this.yawRate = this.pitchRate = this.bank = 0;
-    this.spawnAcc = 0;
+    this.spawnAcc = this.asteroidAcc = 0;
+    this.minefield = false;
     this.enemyAcc = 0;
   }
 
@@ -456,7 +463,7 @@ export class FlightEngine {
     return out.set(_v.dot(this.right), _v.dot(this.up), _v.dot(this.forward));
   }
 
-  private spawn(kind: ObstacleKind, f: FrameInput): void {
+  private spawn(kind: ObstacleKind, f: FrameInput): Obstacle | undefined {
     const o = this.pools.get(kind)!.find((p) => !p.active);
     if (!o) return;
     o.active = true;
@@ -490,7 +497,9 @@ export class FlightEngine {
         .addScaledVector(horizontal ? this.up : this.right, (Math.random() - 0.5) * 2);
       o.spin.set(0, 0, 0); o.vel.set(0, 0, 0);
     }
+    o.pursue = kind === 'ring' && Math.random() < (f.ringChance ?? 0.5);
     this.active.push(o);
+    return o;
   }
 
   private spawnEnemy(): void {
@@ -631,12 +640,31 @@ export class FlightEngine {
     }
     (this.stars.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-    // --- spawning: one hazard at a time, never clustered ---
+    // Seed a volume ahead on entry so the minefield is visible immediately.
+    const inMines = f.kinds.includes('mine') && Number.isFinite(f.spawnGap);
+    if (inMines && !this.minefield) {
+      for (let z = 0; z < 3; z++) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+        const mine = this.spawn('mine', f);
+        if (!mine) continue;
+        const ahead = 45 + z * 45;
+        mine.obj.position.copy(this.pos).addScaledVector(this.forward, ahead)
+          .addScaledVector(this.right, x * 9).addScaledVector(this.up, y * 9);
+        mine.prevAhead = ahead;
+      }
+    }
+    this.minefield = inMines;
+    // Regular hazards plus one extra asteroid for every five spawned.
+
     if (Number.isFinite(f.spawnGap) && f.kinds.length) {
       this.spawnAcc += dt;
       if (this.spawnAcc >= f.spawnGap) {
         this.spawnAcc = 0;
-        this.spawn(f.kinds[Math.floor(Math.random() * f.kinds.length)], f);
+        const kind = f.kinds[Math.floor(Math.random() * f.kinds.length)];
+        this.spawn(kind, f);
+        if (kind === 'asteroid' && ++this.asteroidAcc >= 5) {
+          this.asteroidAcc -= 5;
+          this.spawn('asteroid', f);
+        }
       }
     }
     if (Number.isFinite(f.enemyGap)) {
@@ -810,6 +838,15 @@ export class FlightEngine {
       ay -= (loc.y >= 0 ? 1 : -1) * w;
     };
     for (const o of this.active) if (o.kind !== 'ring') avoid(o.obj.position, o.r);
+    // Commit once per ring, rather than rolling a new chance every frame.
+    const ring = this.active.filter(o => o.kind === 'ring' && o.pursue)
+      .map(o => ({o, z:this.local(o.obj.position, new THREE.Vector3()).z}))
+      .filter(o => o.z > 0).sort((a,b) => a.z-b.z)[0];
+    if (ring) {
+      this.local(ring.o.obj.position, loc);
+      return {x: THREE.MathUtils.clamp(loc.x / Math.max(10,loc.z) * 5,-1,1),
+        y: THREE.MathUtils.clamp(loc.y / Math.max(10,loc.z) * 5,-1,1)};
+    }
     // Turn gently toward the nearest enemy so the blaster has something to hit.
     for (const e of this.enemies) {
       if (!e.active) continue;

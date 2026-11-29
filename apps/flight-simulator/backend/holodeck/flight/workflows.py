@@ -24,7 +24,7 @@ with workflow.unsafe.imports_passed_through():
     from ..shared.leads import Lead, save_lead
     from .activities import GAME_ACTIVITIES, submit_score
     from .days import day_key, day_label
-    from .names import callsign, display_name
+    from .names import callsign, display_name, username_display_name
     from .models import (
         MAX_EVENTS_PER_BATCH,
         MAX_POINTS_PER_SEC,
@@ -61,7 +61,7 @@ class FlightSessionWorkflow:
         # Init from input here (not in run) so updates that arrive in the
         # first workflow task already see the state.
         self.s = SessionState(session_id=inp.session_id, station=inp.station, game_ms=inp.game_ms)
-        self.s.name = display_name(inp.email, inp.session_id)
+        self.s.name = username_display_name(inp.username, inp.session_id) if inp.username else display_name(inp.email, inp.session_id)
         self.counts: dict[str, int] = {}
         self.retries: dict[str, int] = {}
         self.failed = 0

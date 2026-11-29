@@ -29,3 +29,19 @@ test('engines slow flight and earnings; shields multiply collision damage',()=>{
 test('snapshots preserve lost cargo and Temporal thresholds across a reload',()=>{
  const g=game();g.score=12000;g.nextThreshold=20000;g.breakRandom(['cargo']);g.update(1000);const restored=game();restored.restore(g.snapshot());assert.equal(restored.cargoLost,g.cargoLost);assert.equal(restored.nextThreshold,20000);assert.equal(restored.broken('cargo'),true)
 })
+test('ring chance uses resolved hits and misses, with a 50 percent start',()=>{
+ const g=game();assert.equal(g.accuracy,.5);g.shot();assert.equal(g.accuracy,.5)
+ g.destroyed('mine',1,30);assert.equal(g.accuracy,1)
+ g.missed();assert.equal(g.accuracy,.5);g.missed();assert.equal(g.accuracy,1/3)
+ g.enemyDestroyed(30);assert.equal(g.accuracy,.5)
+})
+test('manual repair earns remaining 1000 point bonus only on the final tap',()=>{
+ const g=game();g.elapsedMs=45000;g.breakRandom(['engines']);assert.equal(g.systems.engines.need,3)
+ const before=g.score;g.tapRepair('engines');g.tapRepair('engines');assert.equal(g.score,before)
+ g.elapsedMs+=1500;assert.equal(g.repairBonusRemaining('engines'),.5);g.tapRepair('engines');assert.equal(g.score-before,500)
+ g.tapRepair('engines');assert.equal(g.score-before,500)
+})
+test('late repairs and automatic Temporal repairs earn no repair bonus',()=>{
+ const g=game();g.breakRandom(['engines']);g.elapsedMs+=3001;const before=g.score;g.tapRepair('engines');assert.equal(g.score,before)
+ g.breakRandom(['engines']);g.charges=1;g.deployTemporal();assert.equal(g.score,before);assert.equal(g.broken('engines'),false)
+})

@@ -329,3 +329,32 @@ async def test_cargo_loss_survives_update_and_resume(worker):
     await h.execute_update(FlightSessionWorkflow.telemetry, tel(3, 3000, 4400, broken=["cargo"], cargo_lost=1200))
     result = await h.execute_update(FlightSessionWorkflow.finish)
     assert result.score == 4400
+
+
+def test_public_username_preserves_spaces_punctuation_and_enforces_cap():
+    from holodeck.flight.api import SessionBody
+    from holodeck.flight.names import username_display_name
+    from pydantic import ValidationError
+    name = "Captain O'Neil + 42!"
+    assert SessionBody(username=name).username == name
+    assert SessionBody(username=name).email == ""
+    assert username_display_name(name, "abc") == name
+    assert len(SessionBody(username="x" * 25).username) == 25
+    for invalid in ("", "   ", "x" * 26, "pilot\nname"):
+        with pytest.raises(ValidationError):
+            SessionBody(username=invalid)
+
+
+async def test_username_flight_does_not_capture_email_lead(worker):
+    sid = uuid.uuid4().hex[:8]
+    h = await worker.start_workflow(
+        FlightSessionWorkflow.run,
+        SessionInput(session_id=sid, station="test", username="Captain + One!"),
+        id=f"test-username-{sid}", task_queue=settings.task_queue,
+    )
+    state = await h.execute_update(FlightSessionWorkflow.telemetry, tel(1, 1000, 300))
+    assert state.name == "Captain + One!"
+    history = [event async for event in h.fetch_history_events()]
+    scheduled = [event.activity_task_scheduled_event_attributes.activity_type.name for event in history if event.HasField("activity_task_scheduled_event_attributes")]
+    assert "save_lead" not in scheduled
+    await h.terminate()

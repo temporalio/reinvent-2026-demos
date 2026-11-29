@@ -4,7 +4,6 @@ import { h, sleep } from '../shared/dom';
 import { installChrome } from '../shared/chrome';
 import { withBase } from '../shared/api';
 import { onScreenKeyboard } from '../shared/keyboard';
-import { consentNote, CONSENT_TEXT_VERSION } from '../shared/consent';
 import { CONFIG, SYSTEMS, type SystemId } from './config';
 import { FlightEngine } from './engine';
 import { Game } from './game';
@@ -12,7 +11,7 @@ import { CALM, type Scenario } from './scenarios';
 import { Sfx } from './audio';
 import { FlightNet, type ActivitySummary, type DayPodium, type LeaderboardEntry, type LeaderboardView, type SessionState } from './net';
 
-type Mode = 'attract' | 'countdown' | 'playing' | 'gameover' | 'initials' | 'email' | 'leaderboard';
+type Mode = 'attract' | 'countdown' | 'playing' | 'gameover' | 'initials' | 'username' | 'leaderboard';
 
 const sfx = new Sfx();
 const net = new FlightNet();
@@ -123,6 +122,7 @@ function renderTiles(): void {
     const st = game?.systems[s.id];
     const broken = !!st?.broken;
     t.el.classList.toggle('broken', broken);
+    t.el.style.setProperty('--repair-time', String(broken ? game.repairBonusRemaining(s.id) : 0));
     t.el.classList.toggle('durable', durable);
     const p = st?.progress ?? 0, need = st?.need ?? 1;
     const left = need - p;
@@ -213,7 +213,8 @@ let screenToken = 0;
 function setOverlay(...nodes: Node[]): number {
   cleanups.splice(0).forEach((f) => f());
   overlay.replaceChildren(...nodes);
-  if(parent!==window)parent.postMessage({type:'booth:flightsim-stage',result:mode==='leaderboard'},location.origin);
+  queueMicrotask(()=>void refreshModeration());
+  if(parent!==window)parent.postMessage({type:'booth:flightsim-stage',result:mode==='gameover'||mode==='leaderboard'},location.origin);
   return ++screenToken;
 }
 function own<T extends { destroy: () => void }>(kb: T): T { cleanups.push(() => kb.destroy()); return kb; }
@@ -249,10 +250,10 @@ function newGame(): Game {
       }
     },
     onBreak: (id) => { sfx.alarm(); const s = SYSTEMS.find((x) => x.id === id)!; toast(`${s.name} offline · ${s.effect}`, 'var(--coral)'); renderTiles(); },
-    onRepair: (id, byTemporal) => {
+    onRepair: (id, byTemporal, bonus = 0) => {
       const t = tileEls.get(id)!.el;
       t.classList.remove('fixed'); void t.offsetWidth; t.classList.add('fixed');
-      if (!byTemporal) toast(`${SYSTEMS.find((x) => x.id === id)!.name} restored`, 'var(--mint)');
+      if (!byTemporal) toast(`${SYSTEMS.find((x) => x.id === id)!.name} restored${bonus > 0 ? ` +${bonus} points` : ''}`, 'var(--mint)');
       renderTiles();
     },
     onCharge: () => { sfx.charge(); showBanner('Temporal ready', 'Tap Deploy Temporal to protect all systems', '#a99fff', false, 2200); },
@@ -388,6 +389,7 @@ async function endGame(): Promise<void> {
     h('div', { class: 'fd-stats' },
       stat('Distance', `${Math.round(s.distance * 37).toLocaleString()} km`),
       stat('Kills', `${game.kills + game.enemyKills}`),
+      stat('Accuracy', `${Math.round(game.accuracy * 100)}%`),
       stat('Best streak', game.bestStreak),
       stat('Temporal deploys', s.deploys),
     ),
@@ -447,11 +449,7 @@ function renderPayoff(sm: ActivitySummary | null): HTMLElement {
 
 const stat = (k: string, v: string | number) => h('div', {}, h('div', { class: 'k' }, k), h('div', { class: 'v' }, String(v)));
 
-/** Leaderboard name preview: the email's username only (the server has the final say). */
-const usernameOf = (email: string) => email.split('@')[0].split('+')[0].replace(/[^A-Za-z0-9._-]/g, '').slice(0, 16);
-
-/** Email is required to fly: it's the booth's lead capture, saved the moment the game starts. */
-async function askEmailToFly(): Promise<void> {
+async function askUsernameToFly(): Promise<void> {
   setOverlay(h('div',{class:'fd-screen'},h('h2',{},'Checking your ship…')));
   if(!await net.supportsTouchFlight()){
     setOverlay(h('div',{class:'fd-screen'},h('h2',{},'Flight Deck is not ready'),
@@ -460,28 +458,24 @@ async function askEmailToFly(): Promise<void> {
       h('button',{class:'btn ghost',onclick:()=>void toAttract()},'Back')));
     return;
   }
-  const preview = h('p', { class: 'fd-name-preview' }, 'Your leaderboard name will be your email username');
   const kb = onScreenKeyboard({
-    mode: 'email', placeholder: 'you@company.com', submitLabel: 'Fly',
-    onChange: (v) => {
-      const u = usernameOf(v);
-      preview.replaceChildren(u ? h('span', {}, 'You’ll fly as ', h('b', {}, u)) : 'Your leaderboard name will be your email username');
-    },
-    onSubmit: (email) => void launch(email),
+    mode: 'text', textPunctuation:true, placeholder: 'Choose your pilot name', maxLength:25, submitLabel:'Fly',
+    validate:value=>value.trim() ? null : 'Enter a pilot name to fly.',
+    onSubmit:username=>void launch(username.trim()),
   });
-  setOverlay(h('div', { class: 'fd-screen dim fade-in' },
-    h('h2', {}, 'Enter your email to fly'),
-    h('p', { class: 'dim' }, 'Top pilots win a prize. The board shows only your email username, never your address.'),
-    h('div', { class: 'fd-kb' }, preview, kb.el, consentNote()),
-    h('button', { class: 'btn ghost', onclick: () => void toAttract() }, 'Back'),
+  setOverlay(h('div', {class:'fd-screen fd-username dim fade-in'},
+    h('h2',{},'Choose your pilot name'),
+    h('p',{class:'dim'},'Up to 25 characters. Spaces and punctuation welcome. This name appears on the public leaderboard.'),
+    h('div',{class:'fd-kb'},kb.el),
+    h('button',{class:'btn ghost',onclick:()=>void toAttract()},'Back'),
   ));
   own(kb);
 }
 
-async function launch(email: string): Promise<void> {
+async function launch(username: string): Promise<void> {
   setOverlay(h('div', { class: 'fd-screen dim' }, h('h2', {}, 'Preparing your ship…'),
     h('p', { class: 'dim' }, 'Starting your flight workflow')));
-  await net.createSession(email, CONSENT_TEXT_VERSION);
+  await net.createSession(username);
   updateWfStrip();
   await startGame();
 }
@@ -495,14 +489,14 @@ function showLeaderboard(r: { rank: number | null; score: number; name: string }
     h('p', { class: 'dim' }, rank ? `${name} · ${score.toLocaleString()} pts` : `${score.toLocaleString()} pts. One more run?`),
     leaderboardBlock(lastLeaderboard, rank),
     h('div', { class: 'row', style: 'justify-content:center' },
-      h('button', { class: 'btn big mint', onclick: () => askEmailToFly() }, 'Fly again'),
+      h('button', { class: 'btn big mint', onclick: () => askUsernameToFly() }, 'Fly again'),
       h('button', { class: 'btn ghost', onclick: () => void toAttract() }, 'Done')),
   ));
 }
 
 function leaderboardTable(entries: LeaderboardEntry[], highlightRank: number | null = null): HTMLElement {
   const rows = entries.length
-    ? entries.map((e, i) => h('tr', { class: i + 1 === highlightRank ? 'me' : '' }, h('td', {}, `${i + 1}`), h('td', {}, e.name), h('td', {}, e.score.toLocaleString())))
+    ? entries.map((e, i) => h('tr', { class: i + 1 === highlightRank ? 'me' : '', 'data-flight-session':e.session_id }, h('td', {}, `${i + 1}`), h('td', {}, e.name), h('td', {}, e.score.toLocaleString())))
     : [h('tr', { class: 'empty' }, h('td', { colspan: 3 }, 'No pilots yet today. Be the first!'))];
   return h('table', { class: 'fd-lb' }, h('tbody', {}, ...rows));
 }
@@ -516,7 +510,7 @@ function championsBlock(champions: DayPodium[]): HTMLElement | null {
     h('div', { class: 'fd-champ-days' }, ...[...champions].reverse().map((d) =>
       h('div', { class: 'fd-champ-day' },
         h('div', { class: 'dl' }, d.label),
-        ...d.top.map((e, i) => h('div', { class: 'cr' }, h('span', {}, medals[i]), h('span', { class: 'cn' }, e.name), h('span', { class: 'cs' }, e.score.toLocaleString())))))));
+        ...d.top.map((e, i) => h('div', { class: 'cr', 'data-flight-session':e.session_id }, h('span', {}, medals[i]), h('span', { class: 'cn' }, e.name), h('span', { class: 'cs' }, e.score.toLocaleString())))))));
 }
 
 function leaderboardBlock(v: LeaderboardView, highlightRank: number | null = null): HTMLElement {
@@ -541,7 +535,7 @@ async function toAttract(): Promise<void> {
     h('p', { class: 'temporal-badge' }, 'Holodeck program'),
     h('h1', { class: 'fd-title' }, 'Flight Deck'),
     h('p', { style: 'font-size:calc(var(--u)*2.4);max-width:36em' }, `${CONFIG.GAME_SECONDS} seconds of free flight. Blast hazards and enemy fighters, keep your systems running, then deploy Temporal.`),
-    h('button', { class: 'btn big mint fd-launch', onclick: () => askEmailToFly() }, 'Tap to launch'),
+    h('button', { class: 'btn big mint fd-launch', onclick: () => askUsernameToFly() }, 'Tap to launch'),
     h('div', { class: 'fd-howto' },
       h('div', {}, h('span', { class: 'big' }, '✋'), h('b', {}, 'Autopilot'), 'Autopilot steers your ship. Restore Nav when the flight gets erratic.'),
       h('div', {}, h('span', { class: 'big' }, '✦'), h('b', {}, 'Blast'), 'Tap a hazard or enemy to aim and fire. Restore Blasters if weapons fail.'),
@@ -553,6 +547,21 @@ async function toAttract(): Promise<void> {
   lastLeaderboard = board;
   if (mode === 'attract') lbBox.replaceChildren(leaderboardBlock(board));
 }
+
+// Moderation is a visibility preference held by the paired control laptop.
+let hiddenFlights:Record<string,boolean>={};
+try{hiddenFlights=JSON.parse(localStorage.getItem('flight.hiddenEntries')??'{}')}catch{/* no saved moderation */}
+function applyModeration(){
+ document.querySelectorAll<HTMLElement>('[data-flight-session]').forEach(row=>{row.hidden=hiddenFlights[row.dataset.flightSession??'']===true});
+ document.querySelectorAll('.fd-lb tbody').forEach(body=>{let rank=0;body.querySelectorAll<HTMLTableRowElement>('tr[data-flight-session]').forEach(row=>{if(!row.hidden)row.cells[0].textContent=String(++rank)})});
+}
+let moderationBusy=false;
+async function refreshModeration(){
+ applyModeration();if(moderationBusy||mode==='playing'||mode==='countdown')return;
+ moderationBusy=true;try{const r=await fetch('/control-api/state',{cache:'no-store',signal:AbortSignal.timeout(2500)});if(r.ok){const state=await r.json();hiddenFlights=state.global?.flight_hidden_entries??{};try{localStorage.setItem('flight.hiddenEntries',JSON.stringify(hiddenFlights))}catch{/* storage unavailable */}applyModeration()}}catch{/* retain cached moderation */}finally{moderationBusy=false}
+}
+const moderationTimer=setInterval(()=>void refreshModeration(),3000);
+window.addEventListener('pagehide',()=>clearInterval(moderationTimer),{once:true});
 
 // ---------- main loop ----------
 let animationFrame=0;
@@ -602,6 +611,7 @@ function frame(now: number): void {
     sensorsBroken: playing && game.broken('sensors'),
     durable: playing && game.durable,
     autopilot: true,
+    ringChance: playing ? game.accuracy : 1,
     warp: warpKick,
   });
   engine.render();
@@ -639,7 +649,7 @@ function frame(now: number): void {
     vignette.classList.toggle('lifesupport', game.broken('life_support'));
     document.body.classList.toggle('fd-durable', game.durable);
     renderTemporal();
-    if (game.durable) renderTiles();
+    renderTiles();
   }
   animationFrame=requestAnimationFrame(frame);
 }
@@ -685,7 +695,7 @@ if (import.meta.env.DEV) {
     get game() { return game; }, get mode() { return mode; }, net, engine,
     get autoplay() { return autoplay; }, set autoplay(v: boolean) { autoplay = v; engine.autopilotSkill = v ? 0.35 : 1; engine.autopilotWander = v ? 0.06 : 0.3; },
     set skill(v: number) { engine.autopilotSkill = v; },
-    launch: (email: string) => launch(email),
+    launch: (username: string) => launch(username),
     set fireChance(v: number) { AUTO.fireChance = v; },
     set wander(v: number) { engine.autopilotWander = v; },
   };
