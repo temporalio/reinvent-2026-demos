@@ -57,6 +57,7 @@ let email = '';
 let cleanups: (() => void)[] = [];
 let disposed=false;
 let captureID: string | null = null;
+let detailsVisible = false;
 const archiveNote = h('p', {class:'consent', role:'status'});
 const archive = new PhotoReviewArchive(undefined, message => { archiveNote.textContent = message; });
 window.addEventListener('pagehide',()=>{
@@ -70,7 +71,7 @@ installChrome();
 function screen(...children: (Node | null)[]): HTMLElement {
   cleanups.forEach((c) => c());
   cleanups = [];
-  if(window.parent!==window)window.parent.postMessage({type:'booth:photobooth-stage',result:children.some(child=>child instanceof HTMLElement && child.classList.contains('pb-result'))},location.origin);
+  if(window.parent!==window)window.parent.postMessage({type:'booth:photobooth-stage',result:detailsVisible || children.some(child=>child instanceof HTMLElement && child.classList.contains('pb-result'))},location.origin);
   return mount(root, h('div', { class: 'screen fade-in', style: 'align-items:center' }, ...children, archiveNote));
 }
 
@@ -80,6 +81,7 @@ function later(fn: () => void, ms: number): void {
 }
 
 function reset(): void {
+  detailsVisible = false;
   captureID = null;
   archive.reset();
   retakesLeft = 1;
@@ -328,10 +330,18 @@ function processing(s: Started, recipientAccepted=false): void {
   );
   cleanups.push(()=>{active=false;});
   let kb:ReturnType<typeof onScreenKeyboard>|null=null;
+  function exploreSession():void {
+    detailsVisible = true;
+    if(window.parent!==window)window.parent.postMessage({type:'booth:photobooth-stage',result:true},location.origin);
+    recipient.replaceChildren(h('h2',{},'Temporal is on it'),
+      h('p',{},`We’ll send your strip to ${email}.`),
+      h('p',{class:'dim'},'Explore how it works below while your adventures finish. Your strip will appear here when it’s ready.'),
+      h('button',{class:'btn ghost',onclick:reset},'Take another photo'));
+  }
   function recipientSaved():void {
     recipient.replaceChildren(h('h2',{},'You’re on the crew list!'),h('p',{},`We’ll send your strip to ${email}.`),
       h('p',{class:'dim'},'Stay to see your finished adventures, or let Temporal finish and email them.'),
-      h('button',{class:'btn mint big',onclick:reset},'Done — we’ll email it'));
+      h('button',{class:'btn mint big',onclick:exploreSession},'Done — we’ll email it'));
   }
   if(accepted)recipientSaved();
   else {
