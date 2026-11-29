@@ -162,3 +162,31 @@ func TestUpdateProgressTracksTheRealUpdaterLock(t *testing.T) {
 		t.Fatalf("did not detect interrupted updater: %+v", got)
 	}
 }
+
+func TestHostedFlightSurvivesDisconnectedController(t *testing.T) {
+	hosted := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "hosted:"+r.Method+":"+r.URL.Path) }))
+	defer hosted.Close()
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { t.Error("disconnected controller received request") }))
+	hubURL := hub.URL
+	hub.Close()
+	a := &Agent{cfg: Config{Hosted: hosted.URL, Local: hosted.URL, Hub: hubURL, Listen: "127.0.0.1:15103"}, status: Status{Mode: "online"}}
+	h := a.handler()
+	request := func(method, path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "http://127.0.0.1:15103"+path, strings.NewReader("{}"))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := request("GET", "/control-api/state"); w.Code != 503 {
+		t.Fatalf("controller status %d", w.Code)
+	}
+	for _, path := range []string{"/flightsim/api/flight/sessions", "/flightsim/api/flight/sessions/test/telemetry", "/flightsim/api/flight/sessions/test/finish"} {
+		w := request("POST", path)
+		if w.Code != 200 || w.Body.String() != "hosted:POST:"+path {
+			t.Fatalf("flight depended on controller: %d %s", w.Code, w.Body.String())
+		}
+	}
+	if w := request("GET", "/flightsim/api/flight/leaderboard"); w.Code != 200 {
+		t.Fatal("leaderboard depended on controller")
+	}
+}

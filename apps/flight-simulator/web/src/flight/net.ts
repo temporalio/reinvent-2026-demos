@@ -3,8 +3,8 @@ import type { GameEvent, Snapshot } from './game';
 
 /** Public pilot names; no email is collected for new flights. */
 export interface LeaderboardEntry { session_id: string; name: string; score: number; station: string; deploys: number; at: string }
-export interface DayPodium { day: string; label: string; top: LeaderboardEntry[] }
-export interface LeaderboardView { entries: LeaderboardEntry[]; day_label: string; champions: DayPodium[]; total_games: number }
+export interface DayPodium { day: string; label: string; top: LeaderboardEntry[]; shared?:boolean }
+export interface LeaderboardView { entries: LeaderboardEntry[]; day_label: string; champions: DayPodium[]; total_games: number; local_entries?:LeaderboardEntry[] }
 export interface SessionState extends Snapshot {
   session_id: string; status: string; game_ms: number; seq: number; event_log: string[];
   history_events: number; activities_total: number; activities_pending: number; workflow_id?: string; temporal_ui_url?: string | null; name?: string;
@@ -14,7 +14,7 @@ export interface ActivitySummary {
   workflow_id: string; history_events: number; total: number; pending: number; failed: number;
   total_retries: number; counts: Record<string, number>; retries: Record<string, number>;
 }
-export interface FinishResult { rank: number | null; score: number; name: string; top: LeaderboardEntry[] }
+export interface FinishResult { rank: number | null; score: number; name: string; top: LeaderboardEntry[]; shared?:boolean }
 
 const SESSION_KEY = 'flight.session';
 const LOCAL_LB_KEY = 'flight.localLeaderboard';
@@ -29,7 +29,11 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
  * unreachable, the game keeps running and scores go to a local leaderboard.
  */
 export class FlightNet {
+  private request: typeof api;
+  constructor(request: typeof api = api) { this.request = request; }
   online = true;
+  scoreFailure: {stage:string; status:number|null}|null = null;
+  private recordScoreFailure(stage:string,error:unknown):void { const match=/^(\d{3}) /.exec(error instanceof Error?error.message:""); this.scoreFailure={stage,status:match?Number(match[1]):null}; }
   sessionId: string | null = null;
   workflowId: string | null = null;
   workflowUrl: string | null = null;
@@ -48,16 +52,29 @@ export class FlightNet {
    * Start a flight with a public username; no email or lead is collected.
    */
   async supportsTouchFlight(): Promise<boolean> {
-    try { const result=await withTimeout(api<{touch_flight?:boolean;cargo_score_loss?:boolean;username_entry?:boolean}>('/flight/capabilities'),2500);return result.touch_flight===true&&result.cargo_score_loss===true&&result.username_entry===true; }
+    try { const result=await withTimeout(this.request<{touch_flight?:boolean;cargo_score_loss?:boolean;username_entry?:boolean}>('/flight/capabilities'),2500);return result.touch_flight===true&&result.cargo_score_loss===true&&result.username_entry===true; }
     catch{return false;}
   }
 
-  async createSession(username: string): Promise<boolean> {
+  private resetForFlight(username:string):void {
     this.seq = 0;
+    this.scoreFailure = null;
+    this.sessionId = this.workflowId = this.workflowUrl = null;
+    this.lastState = null;
+    this.forget();
     this.pendingEvents = [];
     this.name = username.trim().slice(0,25);
+  }
+  useBrowserOnly(username:string):void {
+    const failure=this.scoreFailure;
+    this.resetForFlight(username);
+    this.scoreFailure=failure;
+    this.setOnline(false);
+  }
+  async createSession(username: string): Promise<boolean> {
+    this.resetForFlight(username);
     try {
-      const r = await withTimeout(api<{ session_id: string; workflow_id: string; temporal_ui_url: string | null; name: string }>('/flight/sessions', { username }), 2500);
+      const r = await withTimeout(this.request<{ session_id: string; workflow_id: string; temporal_ui_url: string | null; name: string }>('/flight/sessions', { username }), 2500);
       this.sessionId = r.session_id;
       this.workflowId = r.workflow_id;
       this.workflowUrl = r.temporal_ui_url;
@@ -65,7 +82,8 @@ export class FlightNet {
       this.remember();
       this.setOnline(true);
       return true;
-    } catch {
+    } catch (error) {
+      this.recordScoreFailure("Session start",error);
       this.sessionId = null;
       this.setOnline(false);
       return false;
@@ -80,7 +98,7 @@ export class FlightNet {
     this.inFlight = true;
     // Cap the batch (the workflow validator rejects >120); the rest goes next second.
     const body = { ...snap, seq: ++this.seq, events: this.pendingEvents.splice(0, 100) };
-    withTimeout(api<SessionState>(`/flight/sessions/${this.sessionId}/telemetry`, body), 4000)
+    withTimeout(this.request<SessionState>(`/flight/sessions/${this.sessionId}/telemetry`, body), 4000)
       .then((st) => { this.lastState = st; this.setOnline(true); })
       .catch((e: Error) => {
         // 409 = the workflow rejected the batch (validation); not a network problem.
@@ -95,20 +113,20 @@ export class FlightNet {
     this.pendingEvents.push(...events);
     this.pendingEvents=this.pendingEvents.slice(-240);
     try {
-      this.lastState = await withTimeout(api<SessionState>(`/flight/sessions/${this.sessionId}/telemetry`, { ...snap, seq: ++this.seq, events: this.pendingEvents.splice(0, 120) }), 4000);
-    } catch { /* the finish call still carries the score */ }
+      this.lastState = await withTimeout(this.request<SessionState>(`/flight/sessions/${this.sessionId}/telemetry`, { ...snap, seq: ++this.seq, events: this.pendingEvents.splice(0, 120) }), 4000);
+    } catch { /* The workflow keeps the last accepted snapshot; finish does not override it. */ }
   }
 
   async summary(): Promise<ActivitySummary | null> {
     if (!this.sessionId) return null;
     try {
-      return await withTimeout(api<ActivitySummary>(`/flight/sessions/${this.sessionId}/summary`), 2500);
+      return await withTimeout(this.request<ActivitySummary>(`/flight/sessions/${this.sessionId}/summary`), 2500);
     } catch { return null; }
   }
 
   async getSession(id: string): Promise<SessionState | null> {
     try {
-      const st = await withTimeout(api<SessionState>(`/flight/sessions/${id}`), 2500);
+      const st = await withTimeout(this.request<SessionState>(`/flight/sessions/${id}`), 2500);
       this.setOnline(true);
       return st;
     } catch { return null; }
@@ -128,24 +146,26 @@ export class FlightNet {
   async finish(snap: Snapshot): Promise<FinishResult> {
     if (this.sessionId) {
       try {
-        const r = await withTimeout(api<FinishResult>(`/flight/sessions/${this.sessionId}/finish`, {}), 8000);
+        const r = await withTimeout(this.request<FinishResult>(`/flight/sessions/${this.sessionId}/finish`, {}), 8000);
         this.forget();
         this.saveLocal({ session_id: this.sessionId ?? 'x', name: r.name, score: r.score, station: 'here', deploys: snap.deploys, at: new Date().toISOString() });
-        return r;
-      } catch { this.setOnline(false); }
+        this.scoreFailure = null;
+        return {...r,shared:true};
+      } catch (error) { this.recordScoreFailure("Score submission",error); this.setOnline(false); }
     }
     this.forget();
-    const id = crypto.randomUUID();
+    const id = this.sessionId ?? crypto.randomUUID();
     const top = this.saveLocal({ session_id: id, name: this.name, score: snap.score, station: 'offline', deploys: snap.deploys, at: new Date().toISOString() });
     const rank = top.findIndex((e) => e.session_id === id);
-    return { rank: rank >= 0 ? rank + 1 : null, score: snap.score, name: this.name, top };
+    return { rank: rank >= 0 ? rank + 1 : null, score: snap.score, name: this.name, top, shared:false };
   }
 
   async leaderboard(): Promise<LeaderboardView> {
     try {
-      const r = await withTimeout(api<LeaderboardView>('/flight/leaderboard'), 2500);
+      const r = await withTimeout(this.request<LeaderboardView>('/flight/leaderboard'), 2500);
       this.setOnline(true);
-      return r;
+      const sharedIds = new Set(r.entries.map(entry=>entry.session_id));
+      return {...r,local_entries:this.loadLocal().filter(entry=>entry.station==='offline'&&!sharedIds.has(entry.session_id))};
     } catch {
       this.setOnline(false);
       return { entries: this.loadLocal(), day_label: 'Today (offline)', champions: [], total_games: 0 };
