@@ -384,9 +384,9 @@ function processing(s: Started, recipientAccepted=false): void {
 }
 
 // ---------- 7. Result ----------
-function result(st: Status): void {
+function result(st: Status, animatedChoice?: boolean): void {
   if (captureID) void archive.refresh(captureID);
-  let animated = !!st.animated_url;
+  let animated = !!st.animated_url && (animatedChoice ?? true);
   // The backend returns /media/... URLs, relative to the app's own prefix.
   const img = h('img', { class: 'pb-strip', src: withBase((animated ? st.animated_url : st.strip_url) ?? ''), alt: 'Your photo strip' });
   const toggle = st.animated_url
@@ -394,7 +394,7 @@ function result(st: Status): void {
         animated = !animated;
         img.src = withBase((animated ? st.animated_url : st.strip_url)!);
         toggle!.textContent = animated ? 'Show still' : 'Show animated';
-      } }, 'Show still')
+      } }, animated ? 'Show still' : 'Show animated')
     : null;
   screen(
     header('Greetings, space traveler!', st.stage==='done' ? `Your strip has been emailed to ${st.email || email}` : `Your strip is ready. We’ll email it to ${st.email || email}.`),
@@ -412,6 +412,11 @@ function result(st: Status): void {
       ),
     ),
   );
+  if(st.stage!=='done')cleanups.push(poll(signal=>api<Status>(`/photobooth/sessions/${st.session_id}`,undefined,undefined,signal),latest=>{
+    if((latest.animated_url && latest.animated_url!==st.animated_url) || latest.stage==='done'){
+      result(latest,animated);return true;
+    }
+  },2000));
 }
 
 function failure(e: unknown): void {
