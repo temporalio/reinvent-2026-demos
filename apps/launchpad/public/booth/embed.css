@@ -326,7 +326,7 @@ html[data-shared-stage=true][data-demo=travel-agent] .travel > .map { flex-grow:
 html[data-shared-stage=true][data-demo=agentic-sdlc] .shell { height:auto; min-height:var(--booth-canvas-height); padding:.5rem; grid-template-columns:minmax(0,1fr) minmax(14rem,.6fr); grid-template-rows:auto minmax(0,1fr); }
 html[data-shared-stage=true][data-demo=agentic-sdlc] .presenter-bar { grid-column:2; max-height:none; padding:.5rem; }
 /* Holodeck overlays fit their actual upper iframe; live canvases keep native coordinates. */
-html[data-shared-stage=true][data-demo=flightsim] .fd-screen { padding:1rem; gap:.7rem; overflow:visible; }
+html[data-shared-stage=true][data-demo=flightsim] .fd-screen { padding:1rem; gap:.7rem; overflow-x:hidden; overflow-y:auto; touch-action:pan-y; }
 html[data-shared-stage=true][data-demo=flightsim] .fd-title { font-size:clamp(2rem,8vh,5rem); }
 html[data-shared-stage=true][data-demo=flightsim] .fd-howto { grid-template-columns:repeat(4,minmax(0,1fr)); gap:.5rem; }
 html[data-shared-stage=true][data-demo=flightsim] .fd-howto > div { padding:.6rem; font-size:.75rem; }
@@ -342,6 +342,9 @@ html[data-shared-stage=true][data-demo=photobooth] .panel { padding:.7rem; }
 html[data-shared-stage=true][data-demo=flightsim] .fd-screen:has(.fd-howto) .fd-lb tbody { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 .75rem; }
 html[data-shared-stage=true][data-demo=flightsim] .fd-screen:has(.fd-howto) .fd-lb tr { display:grid; grid-template-columns:2rem minmax(0,1fr) auto; }
 html[data-shared-stage=true][data-demo=flightsim] .fd-screen:has(.fd-howto) .fd-lb td { padding:.2rem .3rem; width:auto; min-width:0; font-size:.7rem; overflow-wrap:anywhere; }
+/* An empty message occupies both leaderboard columns, without rank-cell sizing. */
+html[data-shared-stage=true][data-demo=flightsim] .fd-screen:has(.fd-howto) .fd-lb tr.empty { grid-column:1 / -1; display:block; }
+html[data-shared-stage=true][data-demo=flightsim] .fd-screen:has(.fd-howto) .fd-lb tr.empty td { display:block; width:100%; padding:.75rem; font-size:.9rem; text-align:center; overflow-wrap:normal; }
 /* A translated full-height screen temporarily extends the document during entry. */
 @keyframes booth-screen-enter { from { opacity:0; } to { opacity:1; } }
 html[data-shared-stage=true]:is([data-demo=flightsim],[data-demo=photobooth]) .fade-in { animation-name:booth-screen-enter; }
