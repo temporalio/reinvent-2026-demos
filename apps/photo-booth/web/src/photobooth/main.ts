@@ -46,7 +46,7 @@ function workflowRef(id: string, url: string | null | undefined): HTMLElement {
   } }, label) : label;
 }
 
-const STALL_MS = 45_000; // no visible progress for this long → "we'll email it"
+const STALL_MS = 45_000; // Explain slow progress while continuing to check the session.
 
 // ---------- State ----------
 const root = document.getElementById('app')!;
@@ -369,7 +369,6 @@ function processing(s: Started, recipientAccepted=false): void {
     latest=st;
     if(st.stage==='spooled'||st.stage==='unreachable') {
       network.textContent='Your photo is saved. Waiting for the processing connection to return.';
-      if(accepted){saved();return true;}
       return;
     }
     network.textContent=st.stage==='awaiting_email'?'Your pictures are ready. Add your email to finish.':'';
@@ -377,9 +376,9 @@ function processing(s: Started, recipientAccepted=false): void {
     if(fp!==fingerprint){fingerprint=fp;lastChange=Date.now();}
     steps.replaceChildren(...st.steps.map(stepRow));
     if(accepted)fillThumbs(thumbs,st);
-    if(st.stage==='done'&&accepted){later(()=>result(st),900);return true;}
+    if(accepted && (st.strip_url || st.stage==='done')){later(()=>result(st),900);return true;}
     if(st.stage==='expired'){failure('This photo session expired. Please start a new portrait.');return true;}
-    if(accepted&&Date.now()-lastChange>STALL_MS){saved();return true;}
+    if(accepted&&Date.now()-lastChange>STALL_MS)network.textContent='Your adventures are taking longer than usual. We’re still checking, and we’ll email your strip when it’s ready.';
   }
   cleanups.push(poll(signal=>api<Status>(`/photobooth/sessions/${s.session_id}`,undefined,undefined,signal),update,800));
 }
@@ -398,14 +397,14 @@ function result(st: Status): void {
       } }, 'Show still')
     : null;
   screen(
-    header('Greetings, space traveler!', `Your strip is on its way to ${st.email}`),
+    header('Greetings, space traveler!', st.stage==='done' ? `Your strip has been emailed to ${st.email}` : `Your strip is ready. We’ll email it to ${st.email}.`),
     h('div', { class: 'pb-split pb-result' },
       img,
       h('div', { class: 'pb-side' },
         h('div', { class: 'panel' },
           h('span', { class: 'panel-tab' }, 'What just happened'),
           h('p', { style: 'margin:0' },
-            'A Temporal workflow ran four AI image generations in parallel, retried the ones that failed, composed the strip, and emailed it. If the network had dropped, it would have picked up where it left off.')),
+            'A Temporal workflow ran four AI image generations in parallel, retried the ones that failed, and composed the strip. ' + (st.stage==='done' ? 'It also emailed your strip. ' : 'Email delivery continues in the background. ') + 'If the network drops, it picks up where it left off.')),
         h('p', { class: 'pb-wfid' }, 'workflow ', workflowRef(st.workflow_id, st.temporal_ui_url)),
         h('div', { class: 'row', style: 'flex-wrap:nowrap' },
           toggle,
