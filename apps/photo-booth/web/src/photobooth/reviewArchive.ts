@@ -56,7 +56,7 @@ export class PhotoReviewArchive {
     if (!original || !await original) return false;
     const saved = await this.post(`/station-photos/${id}/session`, JSON.stringify({session_id:session}), 'application/json', true);
     this.copies.delete(id);
-    this.message(id, saved ? 'Original saved locally. This booth will also keep your finished strip for staff review.' : 'Original saved locally, but the finished strip could not be queued for local review.');
+    this.message(id, saved ? '' : 'Original saved locally, but the finished strip could not be queued for local review.');
     return saved;
   }
   async refresh(id: string): Promise<void> {

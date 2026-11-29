@@ -25,7 +25,7 @@ test('copies exact original bytes, then links only the opaque session for backgr
  assert.match(id,/^2026-11-29-/);
  const {options}=calls.at(-1);assert.deepEqual(JSON.parse(options.body),{session_id:'session-123'});
  assert.equal(options.keepalive,true);assert.equal(options.headers['X-Station-Archive'],'1');
- assert.match(messages.at(-1),/finished strip/);
+ assert.equal(messages.at(-1),'');
 });
 test('transient local failures retry without blocking generation or linking a lost original',async()=>{
  let uploads=0,linked=0;const messages=[];
