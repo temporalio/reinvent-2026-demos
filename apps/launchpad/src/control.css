@@ -91,3 +91,8 @@
 /* This outline is a viewport overlay, so it stays aligned while controls scroll. */
 .launchpad.control-outline-shell { position:fixed; left:0; top:0; width:100vw; height:100dvh; visibility:hidden; pointer-events:none; }
 .control-screen-outline { position:fixed; z-index:100; pointer-events:none; box-sizing:border-box; outline:3px solid #ff4444; outline-offset:-3px; background:transparent; }
+
+.usage-table-scroll{max-width:100%;overflow-x:auto;touch-action:pan-x pan-y}
+.usage-table{width:100%;border-collapse:collapse;text-align:left}
+.usage-table th,.usage-table td{padding:.65rem;border-bottom:1px solid #777;white-space:nowrap}
+.usage-table caption{text-align:left;margin-bottom:.5rem}

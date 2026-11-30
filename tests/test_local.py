@@ -29,6 +29,10 @@ class ControlLocalGenerationTests(unittest.TestCase):
         self.assertEqual(set(config['volumes']), {'control-data'})
         self.assertIn('127.0.0.1:15102:8082',config['services']['gateway']['ports'])
         self.assertEqual(config['services']['control-hub']['mem_limit'],'256m')
+        hub = config['services']['control-hub']
+        self.assertEqual(hub['environment']['CONTROL_USAGE_DIR'], '/usage')
+        self.assertIn(str(Path.home() / 'riv/demo-usage') + ':/usage', hub['volumes'])
+        self.assertEqual(hub['group_add'], [str(local.os.getgid())])
 
     def test_only_gateway_can_opt_into_lan(self):
         config = local.render(['tacos'], port=15119, bind_address='0.0.0.0')

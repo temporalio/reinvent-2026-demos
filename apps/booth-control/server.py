@@ -555,6 +555,25 @@ class Handler(BaseHTTPRequestHandler):
                 state = self.server.store.state('', self.server.clock())
                 self.json_response(200, {'display':state.get('iframe_defaults')})
                 return
+            if url.path in ('/control-api/usage', '/control-api/usage.csv') and not url.query:
+                state = self.server.store.state(self.session_token(), self.server.clock(), None)
+                if not state['authenticated'] or self.headers.get('X-Booth-Read-Only') == '1':
+                    raise ApiError(401, 'authentication_required', 'Unlock staff controls first.')
+                if self.server.machines is None:
+                    raise ApiError(404, 'not_enabled', 'Usage reports are stored on the control laptop.')
+                usage = self.server.machines.usage
+                if url.path.endswith('.csv'):
+                    body = usage.csv().encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/csv; charset=utf-8')
+                    self.send_header('Content-Disposition', 'attachment; filename="demo-usage.csv"')
+                    self.send_header('Cache-Control', 'no-store')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.json_response(200, usage.report())
+                return
             if url.path == '/control-api/flight-leaderboard' and not url.query:
                 state = self.server.store.state(self.session_token(), self.server.clock(), None)
                 if not state['authenticated']:

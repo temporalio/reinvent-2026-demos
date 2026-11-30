@@ -29,7 +29,7 @@ import (
 	"time"
 )
 
-const version = "9"
+const version = "10"
 
 type Config struct {
 	PhotoArchive string `json:"photo_archive,omitempty"`
@@ -74,6 +74,7 @@ type envelope struct {
 	Signature string `json:"signature"`
 }
 type Agent struct {
+	usageMu        sync.Mutex
 	reviewMu       sync.Mutex
 	reviewWake     chan struct{}
 	cfg            Config
@@ -200,7 +201,11 @@ func (a *Agent) check(base string) bool {
 }
 func (a *Agent) pollOnce() (*command, error) {
 	path := "/control-api/machines/" + a.cfg.Station
-	data, _ := json.Marshal(a.snapshot())
+	sent := a.pendingUsage()
+	data, _ := json.Marshal(struct {
+		Status
+		Usage []usageEvent `json:"usage"`
+	}{a.snapshot(), sent})
 	raw := string(data)
 	nonceBytes := make([]byte, 16)
 	if _, err := rand.Read(nonceBytes); err != nil {
@@ -231,11 +236,13 @@ func (a *Agent) pollOnce() (*command, error) {
 		return nil, errors.New("untrusted hub reply")
 	}
 	var result struct {
-		Command *command `json:"command"`
+		Command  *command `json:"command"`
+		UsageAck []string `json:"usage_ack"`
 	}
 	if err = json.Unmarshal([]byte(reply.Payload), &result); err != nil {
 		return nil, err
 	}
+	a.acknowledgeUsage(result.UsageAck, sent)
 	a.mu.Lock()
 	a.hubSeen = time.Now()
 	a.mu.Unlock()
@@ -636,6 +643,10 @@ func (a *Agent) handler() http.Handler {
 		}
 		if r.URL.Path == "/station-connection" || r.URL.Path == "/station-connection/settings" {
 			a.connection(w, r)
+			return
+		}
+		if r.URL.Path == "/station-usage" {
+			a.usageHandler(w, r)
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/station-photos/") {

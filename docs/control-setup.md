@@ -94,3 +94,32 @@ Keep the controller's Docker data volume. It stores settings and pairing credent
 Booths retain their last settings when this laptop leaves the LAN.
 
 [Booth commands](booth-setup.md) · [How it works](STATION-SUPERVISOR.md)
+
+### Demo usage history
+
+Unlock Mission control at `http://localhost:15102/config` and open **Demo usage ·
+all time**. It shows demo-open totals across all booths and each station's count,
+including repeat visits. These are opens, not completed interactions or unique
+visitors. Opening a blocked demo does not count. Recording starts after each
+Mini installs this update; earlier usage cannot be reconstructed reliably.
+
+Each Mini saves pending receipts to its supervisor support directory, independent
+of internet access. Signed station polls send up to ten receipts at a time to the
+laptop. The laptop deduplicates retries and acknowledges only durable receipts;
+only that acknowledgement removes a Mini's pending copy. Browser storage holds
+receipts until the native supervisor confirms its disk copy. Clearing browser
+storage before that confirmation can lose pending opens. The normal managed
+station URL is required; direct hosted pages are not counted.
+
+The laptop keeps these files in `~/riv/demo-usage/`, outside Git and Docker's
+container filesystem:
+
+- `demo-usage.sqlite3`: permanent receipts, with no automatic expiry.
+- `demo-usage.csv`: totals by demo and station, updated automatically.
+- `demo-opens.csv`: individual opens with UTC opening and receipt timestamps.
+
+You can open either CSV after re:Invent without starting Docker or connecting to
+the booths. Copy the entire folder for a backup while the control hub is stopped,
+or copy the CSV files at any time. The admin screen also offers a CSV download.
+Keep this folder when removing Docker volumes or uninstalling the demo stack.
+No attendee names, emails, photos, tokens, or IP addresses are recorded here.
