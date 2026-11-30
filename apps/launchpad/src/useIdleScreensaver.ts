@@ -12,7 +12,7 @@ type MonitorOptions = {
 
 /** Staff controls, Holodeck selection, and running Holodeck demos stay manual. */
 export function idleScreensaverEnabled(screen:string,demoId:string|undefined,running:boolean,staffOpen:boolean,filter:string='all'):boolean {
-  return screen!=='screensaver' && !staffOpen && !(screen==='missions' && filter==='holodeck') && !(screen==='demo' && running && (demoId==='flight-simulator' || demoId==='photo-booth'))
+  return screen!=='screensaver' && screen!=='whiteboard' && !staffOpen && !(screen==='missions' && filter==='holodeck') && !(screen==='demo' && running && (demoId==='flight-simulator' || demoId==='photo-booth'))
 }
 
 /** Return one navigation step at a time; each mounted screen starts a fresh clock. */
