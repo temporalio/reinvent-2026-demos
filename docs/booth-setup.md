@@ -194,3 +194,9 @@ Install the updated launcher with the normal **Update & Restart Booth** action o
 Station URLs (`?station=N`, with or without `managed=1`) hide the mouse pointer and turn off text selection everywhere: launchpad panels, Ziggy settings, screensaver, whiteboard, every demo iframe and Temporal UI. Text fields still accept typing and selection.
 
 To change it on one browser, tap Ziggy and choose **Show** or **Hide** under **Mouse pointer**. No PIN is needed and the choice survives a restart. Other browsers, including the control laptop's `/config`, keep the pointer. The system draws menus such as an open drop-down list, so macOS may show its own pointer over them.
+
+### SDLC GitHub walkthrough
+
+For Agentic SDLC, **See it on GitHub** replaces **Workflow code** in the bottom panel. It plays a captured, silent walkthrough of the prepared sandbox repository and example PR #3: repository files, the agent review, code changes and regression tests. The panel explicitly labels the recording; it does not represent the current booth run.
+
+Use the large **Play/Pause**, **Restart**, and chapter buttons with a finger or stylus. Video and poster files are bundled with the launcher, so playback needs neither GitHub access nor another browser window. Other demos retain **Workflow code**.
