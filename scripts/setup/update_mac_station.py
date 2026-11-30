@@ -52,8 +52,10 @@ def install_launchers(config_path, desktop=None):
     desktop.mkdir(parents=True, exist_ok=True)
     helper = support / 'update_mac_station.py'
     atomic(helper, Path(__file__).read_text(), 0o700)
+    atomic(support / 'close-update-terminal.js',
+           Path(__file__).with_name('close-update-terminal.js').read_text(), 0o600)
     content = '#!/bin/bash\nexec ' + ' '.join(shlex.quote(str(v)) for v in
-        (sys.executable, helper, '--config', config_path)) + '\n'
+        (sys.executable, helper, '--close-terminal-on-success', '--config', config_path)) + '\n'
     atomic(support / LAUNCHER, content, 0o700)
     atomic(desktop / LAUNCHER, content, 0o700)
     print('Installed desktop launcher:', desktop / LAUNCHER)
@@ -132,15 +134,36 @@ def update(config_path, run=subprocess.run):
         lock.close()
 
 
+def close_terminal_on_success():
+    """Schedule closure of this updater's idle, single-tab Terminal window."""
+    if sys.platform != 'darwin':
+        return
+    try:
+        tty = os.ttyname(0)
+        if not re.fullmatch(r'/dev/ttys[0-9]+', tty):
+            return
+        subprocess.Popen(
+            ['/usr/bin/osascript', '-l', 'JavaScript',
+             str(Path(__file__).with_name('close-update-terminal.js')), tty],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+    except OSError:
+        pass  # Closing the window is optional; the booth update already succeeded.
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', required=True)
     parser.add_argument('--install', action='store_true')
+    parser.add_argument('--close-terminal-on-success', action='store_true')
     args = parser.parse_args()
     if args.install:
         install_launchers(args.config)
         return 0
-    return update(args.config)
+    result = update(args.config)
+    if result == 0 and args.close_terminal_on_success:
+        close_terminal_on_success()
+    return result
 
 
 if __name__ == '__main__':
