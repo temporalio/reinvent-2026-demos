@@ -675,7 +675,7 @@ func (a *Agent) handler() http.Handler {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
 			w.WriteHeader(503)
-			io.WriteString(w, `<!doctype html><meta http-equiv="refresh" content="10"><title>Preparing booth station</title><body style="background:#131313;color:#f4f4f4;font:24px monospace;padding:5rem"><h1>Preparing your station</h1><p>Checking the hosted demo and local runtime. This page will retry automatically.</p></body>`)
+			io.WriteString(w, `<!doctype html><meta http-equiv="refresh" content="10"><title>Preparing booth station</title><body style="background:#131313;color:#f4f4f4;font:24px monospace;padding:5rem;cursor:none;user-select:none"><h1>Preparing your station</h1><p>Checking the hosted demo and local runtime. This page will retry automatically.</p></body>`)
 			return
 		}
 		// Keep station navigation and controls at the checked-out version in

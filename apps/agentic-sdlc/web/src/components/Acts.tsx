@@ -43,7 +43,7 @@ function RunCard({ run, config, onOpen }: { run: RunSummary; config: Config; onO
         <button className="button small primary ultraviolet" onClick={onOpen}>Replay the run</button>
         {run.issue_url && <a href={run.issue_url} target="_blank" rel="noreferrer">Issue</a>}
         {run.pr_url && <a href={run.pr_url} target="_blank" rel="noreferrer">Pull request</a>}
-        <a data-booth-workflow="true" href={temporalLink(config.temporal_ui, run.workflow_id, run.temporal_run_id)} target="_blank" rel="noreferrer">Event History</a>
+        <a data-booth-workflow="true" data-booth-inspect="true" href={temporalLink(config.temporal_ui, run.workflow_id, run.temporal_run_id)} target="_blank" rel="noreferrer">Event History</a>
       </div>
     </div>
   );

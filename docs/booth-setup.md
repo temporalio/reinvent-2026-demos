@@ -185,4 +185,12 @@ Demo workflow links select the launcher's bottom **Temporal UI** panel. The laun
 
 This covers Tacos, Money Transfer, Data Pipeline, Loan, No Roads, Travel Agent, Agentic SDLC, AgentCore, Photo Booth and Flight Simulator. Flight and Photo reveal the lower panel while preserving the live demo; **Return to full demo** restores their full-area view. Tacos does not offer a second Temporal embed inside its upper panel when embedded in the launcher.
 
+The panel follows each station's newest run by itself. It picks the link that just appeared, so finished runs and links to other runs or child agents do not pull it away. Mark those secondary links `data-booth-inspect`; they open only when tapped. New-tab links inside Temporal UI to its own pages also stay in the panel.
+
 Install the updated launcher with the normal **Update & Restart Booth** action on every Mini. These protections are applied by the launcher even while a hosted demo still serves older link markup.
+
+### Mouse pointer and text selection
+
+Station URLs (`?station=N`, with or without `managed=1`) hide the mouse pointer and turn off text selection everywhere: launchpad panels, Ziggy settings, screensaver, whiteboard, every demo iframe and Temporal UI. Text fields still accept typing and selection.
+
+To change it on one browser, tap Ziggy and choose **Show** or **Hide** under **Mouse pointer**. No PIN is needed and the choice survives a restart. Other browsers, including the control laptop's `/config`, keep the pointer. The system draws menus such as an open drop-down list, so macOS may show its own pointer over them.

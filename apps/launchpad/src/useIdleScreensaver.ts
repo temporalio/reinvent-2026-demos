@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { sameOriginDocuments } from './sameOriginDocuments.ts'
 
 type MonitorOptions = {
   rootDocument:Document
@@ -46,10 +47,8 @@ export function createIdleMonitor({rootDocument,onCountdown,onTimeout,now=Date.n
   const inputs=['pointerdown','pointermove','touchstart','keydown','wheel','input']
   function scan() {
     if(stopped)return
-    const reachable=new Set<Document>()
-    function visit(doc:Document) {
-      if(reachable.has(doc))return
-      reachable.add(doc)
+    const reachable=sameOriginDocuments(rootDocument)
+    for(const doc of reachable) {
       if(!documents.has(doc)) {
         for(const type of inputs)doc.addEventListener(type,activity,{capture:true,passive:true})
         doc.addEventListener('load',scan,true)
@@ -58,11 +57,7 @@ export function createIdleMonitor({rootDocument,onCountdown,onTimeout,now=Date.n
           doc.removeEventListener('load',scan,{capture:true})
         })
       }
-      for(const frame of doc.querySelectorAll('iframe')) {
-        try {if(frame.contentDocument)visit(frame.contentDocument)} catch {/* Cross-origin frames do not expose their documents. */}
-      }
     }
-    visit(rootDocument)
     for(const [doc,remove] of documents)if(!reachable.has(doc)){remove();documents.delete(doc)}
   }
   function stop() {
