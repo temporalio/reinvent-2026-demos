@@ -5,12 +5,13 @@ import type {ExcalidrawElement} from '@excalidraw/excalidraw/element/types'
 import '@excalidraw/excalidraw/index.css'
 
 const storageKey='booth-whiteboard-v1'
+const penTool={type:'freedraw',locked:true,lastActiveTool:null,customType:null} as const
 function loadDrawing():ExcalidrawInitialDataState {
   try {
     const saved=JSON.parse(localStorage.getItem(storageKey)||'null')
-    if(saved?.type==='excalidraw' && Array.isArray(saved.elements))return saved
+    if(saved?.type==='excalidraw' && Array.isArray(saved.elements))return {...saved,appState:{...saved.appState,activeTool:penTool}}
   }catch{/* An unreadable sketch must not prevent opening a new canvas. */}
-  return {appState:{theme:'dark'}}
+  return {appState:{theme:'dark',activeTool:penTool}}
 }
 export function Whiteboard(){
   const [initialData]=useState(loadDrawing)
@@ -23,21 +24,18 @@ export function Whiteboard(){
     if(!pending.current)return
     const {elements,appState,files}=pending.current
     try{localStorage.setItem(storageKey,serializeAsJSON(elements,appState,files,'local'));setNotice('')}
-    catch{setNotice('This sketch could not be saved on this Mini. Use the menu to save a file before leaving.')}
+    catch{setNotice('This sketch is not being kept on this Mini. Keep the whiteboard open until you are finished.')}
   }
   useEffect(()=>{
     window.addEventListener('pagehide',save)
     return()=>{window.removeEventListener('pagehide',save);save()}
   },[])
   return <div className="whiteboard">
-    <Excalidraw initialData={initialData} name="Booth whiteboard" onChange={(elements,appState,files)=>{
+    <Excalidraw initialData={initialData} name="Booth whiteboard" UIOptions={{canvasActions:{loadScene:false,saveToActiveFile:false,export:false,saveAsImage:false},tools:{image:false}}} onChange={(elements,appState,files)=>{
       pending.current={elements,appState,files}
       if(timer.current===null)timer.current=setTimeout(save,200)
     }}>
       <MainMenu>
-        <MainMenu.DefaultItems.LoadScene />
-        <MainMenu.DefaultItems.SaveToActiveFile />
-        <MainMenu.DefaultItems.Export />
         <MainMenu.DefaultItems.ClearCanvas />
         <MainMenu.DefaultItems.ToggleTheme />
         <MainMenu.DefaultItems.ChangeCanvasBackground />
