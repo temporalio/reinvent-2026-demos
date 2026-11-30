@@ -200,3 +200,17 @@ To change it on one browser, tap Ziggy and choose **Show** or **Hide** under **M
 For Agentic SDLC, **See it on GitHub** replaces **Workflow code** in the bottom panel. It plays a captured, silent walkthrough of the prepared sandbox repository and example PR #3: repository files, the agent review, code changes and regression tests. The panel explicitly labels the recording; it does not represent the current booth run.
 
 Use the large **Play/Pause**, **Restart**, and chapter buttons with a finger or stylus. Video and poster files are bundled with the launcher, so playback needs neither GitHub access nor another browser window. Other demos retain **Workflow code**.
+
+
+### Installed revisions in Mission Control
+
+Unlock **Station supervisor** on the control laptop's `/config` page to see the
+latest public `main` commit and each station's installed commit. GitHub checks run
+in the background at most once a minute. A failed check retains the previous hash
+and labels it unconfirmed. Disconnected stations show their last reported hash.
+
+Each installed supervisor carries its source commit in the binary. Fetching a new
+commit alone does not change that report, including when a container build fails.
+Older supervisors report no installed revision until their next successful
+**Update from main & restart**. Update the control laptop as well to see these fields.
+A different hash means an update is available; it does not assert Git ancestry.

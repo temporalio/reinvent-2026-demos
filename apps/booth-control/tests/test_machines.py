@@ -29,6 +29,19 @@ class MachineTests(unittest.TestCase):
         self.assertEqual(reply['signature'], signature(key, 'REPLY', path, reply['time'], nonce, reply['payload']))
         return json.loads(reply['payload'])
 
+    def test_installed_revision_is_signed_and_separate_from_failed_update(self):
+        class Revisions:
+            def snapshot(self):
+                return {'sha': 'b'*40, 'stale': False}
+        self.service.revisions = Revisions()
+        self.request('1', {'installed_revision':'a'*40, 'update_revision':'b'*40, 'update_state':'failed'})
+        result = self.request('operator', {'action':'status'})
+        self.assertEqual(result['main_revision']['sha'], 'b'*40)
+        self.assertEqual(result['stations']['1']['status']['installed_revision'], 'a'*40)
+        self.request('2', {'installed_revision':'malformed'})
+        result = self.request('operator', {'action':'status'})
+        self.assertNotIn('installed_revision', result['stations']['2']['status'])
+
     def test_command_is_scoped_acknowledged_and_durable(self):
         self.request('operator', {'action': 'command', 'target': '3', 'kind': 'offline'})
         self.assertIsNone(self.request('2', {})['command'])
