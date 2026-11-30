@@ -33,6 +33,12 @@ func TestBoothPageOpen(t *testing.T) {
 		name, targetType, targetURL string
 		want                        bool
 	}{
+		{"station connection settings", "page", "http://127.0.0.1:15103/station-connection", true},
+		{"station diagnostics", "page", "http://127.0.0.1:15103/station-status", true},
+		{"launcher settings", "page", "http://127.0.0.1:15103/config?station=4&managed=1", true},
+		{"localhost alias", "page", "http://localhost:15103/?station=4&managed=1", true},
+		{"unknown local page", "page", "http://127.0.0.1:15103/missing", false},
+		{"foreign staff page", "page", "http://example.com:15103/station-connection", false},
 		{"correct station", "page", "http://127.0.0.1:15103/?station=4&managed=1&demo=photo-booth", true},
 		{"other station", "page", "http://127.0.0.1:15103/?station=1&managed=1", false},
 		{"different origin", "page", "https://reinvent-booth.tmprl-demo.cloud/?station=4&managed=1", false},

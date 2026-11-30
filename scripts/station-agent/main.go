@@ -474,7 +474,15 @@ func (a *Agent) boothPageOpen() (bool, error) {
 	}
 	for _, target := range targets {
 		page, err := url.Parse(target.URL)
-		if err == nil && target.Type == "page" && page.Scheme == "http" && page.Host == a.cfg.Listen && page.Path == "/" && page.Query().Get("station") == a.cfg.Station && page.Query().Get("managed") == "1" {
+		alternate := strings.Replace(a.cfg.Listen, "127.0.0.1", "localhost", 1)
+		if err != nil || target.Type != "page" || page.Scheme != "http" || (page.Host != a.cfg.Listen && page.Host != alternate) {
+			continue
+		}
+		// Staff pages identify this station through its listener, not launcher parameters.
+		if page.Path == "/station-connection" || page.Path == "/station-status" || page.Path == "/station-connection/settings" || page.Path == "/runtime-config.json" {
+			return true, nil
+		}
+		if (page.Path == "/" || page.Path == "/config") && page.Query().Get("station") == a.cfg.Station && page.Query().Get("managed") == "1" {
 			return true, nil
 		}
 	}
