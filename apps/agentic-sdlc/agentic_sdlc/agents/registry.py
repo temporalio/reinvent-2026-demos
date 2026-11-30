@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 
-from agentic_sdlc.models import ModelChoice, Provider
+from agentic_sdlc.models import ModelChoice, Provider, RoleModels
 
 # Override per environment with AGENT_MODELS_<PROVIDER>: a comma-separated list whose first
 # entry is that provider's default.
@@ -41,6 +41,21 @@ def allowlist(*, require_keys: bool = True) -> dict[Provider, tuple[str, ...]]:
         override = os.environ.get(f"AGENT_MODELS_{provider.upper()}", "")
         result[provider] = tuple(n.strip() for n in override.split(",") if n.strip()) or defaults
     return result
+
+
+def available_role_models(models: RoleModels) -> RoleModels:
+    """Keep valid choices; replace unavailable defaults using the advertised providers."""
+    available = allowlist(require_keys=False)
+    choices = [ModelChoice(provider=provider, model=name) for provider, names in available.items() for name in names]
+    if not choices:
+        return models.model_copy(deep=True)
+    selected = {}
+    for role, choice in models:
+        if choice.model in available.get(choice.provider, ()):
+            selected[role] = choice
+        else:
+            selected[role] = next((candidate for candidate in choices if candidate.provider == choice.provider), choices[0])
+    return RoleModels(**selected)
 
 
 def is_allowed(choice: ModelChoice, *, require_keys: bool = True) -> bool:
