@@ -16,6 +16,33 @@ updater = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(updater)
 
 
+class TerminalCloseTests(unittest.TestCase):
+    def test_close_helper_targets_only_its_tty_and_detaches(self):
+        with patch.object(updater.sys, 'platform', 'darwin'), \
+             patch.object(updater.os, 'ttyname', return_value='/dev/ttys042'), \
+             patch.object(updater.subprocess, 'Popen') as spawn:
+            updater.close_terminal_on_success()
+            self.assertEqual(spawn.call_args.args[0][-1], '/dev/ttys042')
+            self.assertTrue(spawn.call_args.kwargs['start_new_session'])
+            self.assertEqual(spawn.call_args.kwargs['stdin'], subprocess.DEVNULL)
+
+    def test_non_terminal_input_does_not_close_a_window(self):
+        with patch.object(updater.sys, 'platform', 'darwin'), \
+             patch.object(updater.os, 'ttyname', side_effect=OSError), \
+             patch.object(updater.subprocess, 'Popen') as spawn:
+            updater.close_terminal_on_success()
+            spawn.assert_not_called()
+
+    def test_failure_keeps_terminal_open(self):
+        for result in (0, 1):
+            with self.subTest(result=result), \
+                 patch.object(updater.sys, 'argv', ['updater', '--config', 'fixture', '--close-terminal-on-success']), \
+                 patch.object(updater, 'update', return_value=result), \
+                 patch.object(updater, 'close_terminal_on_success') as close:
+                self.assertEqual(updater.main(), result)
+                self.assertEqual(close.call_count, int(result == 0))
+
+
 class StationUpdateTests(unittest.TestCase):
     def setUp(self):
         (ROOT/'tmp').mkdir(exist_ok=True)
