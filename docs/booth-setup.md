@@ -186,3 +186,9 @@ Demo workflow links select the launcher's bottom **Temporal UI** panel. The laun
 This covers Tacos, Money Transfer, Data Pipeline, Loan, No Roads, Travel Agent, Agentic SDLC, AgentCore, Photo Booth and Flight Simulator. Flight and Photo reveal the lower panel while preserving the live demo; **Return to full demo** restores their full-area view. Tacos does not offer a second Temporal embed inside its upper panel when embedded in the launcher.
 
 Install the updated launcher with the normal **Update & Restart Booth** action on every Mini. These protections are applied by the launcher even while a hosted demo still serves older link markup.
+
+### SDLC GitHub walkthrough
+
+For Agentic SDLC, **See it on GitHub** replaces **Workflow code** in the bottom panel. It plays a captured, silent walkthrough of the prepared sandbox repository and example PR #3: repository files, the agent review, code changes and regression tests. The panel explicitly labels the recording; it does not represent the current booth run.
+
+Use the large **Play/Pause**, **Restart**, and chapter buttons with a finger or stylus. Video and poster files are bundled with the launcher, so playback needs neither GitHub access nor another browser window. Other demos retain **Workflow code**.
