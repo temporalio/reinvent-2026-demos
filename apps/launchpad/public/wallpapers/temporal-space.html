@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Temporal space wallpaper</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#171719}
+.scene{position:fixed;inset:0;overflow:hidden;isolation:isolate}
+.scene>img,.orbit{position:absolute;pointer-events:none}
+.stars{inset:0;width:100%;height:100%;object-fit:cover}
+.glow{top:0;left:41.7593%;width:58.2407%;height:32.6892%}
+.grid{left:-8.0556%;top:-12.5521%;width:116.1111%;height:125.1042%;object-fit:cover;opacity:.03}
+.orbit{left:-27.6159%;top:-16.2904%;width:287.7144%;height:89.1179%;transform-origin:0 0;transform:matrix(.9055917,.4241504,-.4241504,.9055917,0,0)}
+.orbit img{display:block;width:100%;height:auto}
+.ground{left:102.9181%;top:81.6146%;width:57.7663%;height:18.2873%;object-fit:cover;transform-origin:0 0;transform:matrix(-.9801863,.198078,.198078,.9801863,0,0)}
+.brand{position:absolute;inset:0;display:grid;place-items:center}
+.brand img{display:block;width:min(64vw,1100px);height:auto;filter:drop-shadow(0 8px 40px #0008)}
+</style></head><body><div class="scene">
+<img class="glow" src="../assets/frame/mission-glow.png" alt="">
+<img class="stars" src="../assets/frame/figma-stars.png" alt="">
+<img class="grid" src="../assets/frame/figma-grid.png" alt="">
+<img class="ground" src="../assets/frame/figma-moon.png" alt="">
+<div class="orbit"><img src="../assets/frame/mission-orbit.svg" alt=""></div>
+<div class="brand"><img src="../assets/brand/temporal-logo.svg" alt="Temporal"></div>
+</div></body></html>

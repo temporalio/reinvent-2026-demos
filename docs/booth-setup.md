@@ -153,3 +153,20 @@ A hostname such as `control-laptop.local` can follow IP changes when the venue
 permits Bonjour. On the laptop, run `scutil --get LocalHostName` and append
 `.local`. The page has an alphabetic and numeric touch keyboard. If Bonjour cannot
 reach the laptop, enter its current Wi-Fi IP. Keep port `15101` unless changed.
+
+### Mac desktop wallpaper
+
+A normal booth installation or **Update from main & restart** copies the official
+Temporal wordmark over the launchpad space background into
+`~/Pictures/Temporal Booth/`. It applies the portrait or landscape 4K image to
+each connected display. The images stay on the Mini if the checkout moves.
+No Homebrew, sudo, or System Events automation permission is required.
+
+`git pull` downloads the images; running `./scripts/local.sh booth --station N`
+(or the desktop update launcher) installs and applies them. The control laptop,
+`--test`, and `--dry-run` do not change desktop settings.
+
+To apply the saved wallpaper again, run
+`python3 scripts/setup/install_booth_wallpaper.py` from the checkout. A wallpaper
+error prints a warning and leaves the kiosk running. A headless update saves the
+files; run the helper after connecting the display.

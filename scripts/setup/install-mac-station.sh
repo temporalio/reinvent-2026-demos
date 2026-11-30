@@ -91,4 +91,8 @@ path=Path(os.environ['BOOTH_PLIST_FILE']);path.write_bytes(plistlib.dumps(p));pa
 PY
 python3 "$booth_root/scripts/setup/update_mac_station.py" --install --config "$booth_config"
 bash "$booth_root/scripts/setup/reload-mac-service.sh" "$booth_domain" io.temporal.reinvent-station "$booth_plist"
+# Cosmetic setup must not prevent the kiosk from running if macOS refuses a change.
+if ! python3 "$booth_root/scripts/setup/install_booth_wallpaper.py";then
+ printf 'Wallpaper files could not be applied. Retry scripts/setup/install_booth_wallpaper.py on this Mac.\n' >&2
+fi
 printf 'Station supervisor installed. Kiosk starts now and at login. Profile: %s/browser\n' "$booth_support"
