@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {workflowTarget,guardWorkflowLinks} from '../src/workflowNavigation.ts'
-import {showInTemporalFrame} from '../src/temporalFrame.ts'
+import {showInTemporalFrame,styleTemporalFrame} from '../src/temporalFrame.ts'
 const origin='http://booth.local'
 const base='/_temporal/namespaces/default/workflows'
 test('workflow list, trailing slash and detail routes are accepted',()=>{
@@ -57,4 +57,16 @@ test('owned iframe guard cancels new-tab, same-frame and middle-click navigation
   let contextPrevented=false;handlers.contextmenu({target:{closest:()=>anchor},preventDefault(){contextPrevented=true}});assert.equal(contextPrevented,true)
   remove();assert.equal(disconnected,true);assert.deepEqual(handlers,{})
  }finally{globalThis.MutationObserver=previous}
+})
+test('Temporal UI links to itself lose their new tab; outside links keep it',()=>{
+ const previous=globalThis.window;globalThis.window={location:{origin}}
+ try{
+  let onClick
+  const doc={readyState:'complete',location:{href:origin+base},getElementById:()=>({}),addEventListener:(type,fn,capture)=>{assert.equal(type,'click');assert.equal(capture,true);onClick=fn}}
+  styleTemporalFrame({contentDocument:doc})
+  const click=href=>{let target=true;const link={href,removeAttribute:()=>{target=false}};onClick({target:{closest:()=>link}});return target}
+  assert.equal(click(origin+'/_temporal/primary/namespaces/ns/workflows/child/run/history'),false)
+  assert.equal(click('https://docs.temporal.io/workflows'),true)
+  assert.equal(click('http://[bad'),true)
+ }finally{globalThis.window=previous}
 })

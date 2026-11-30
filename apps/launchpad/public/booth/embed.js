@@ -25,6 +25,7 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
     const scroll=document.createElement('script');scroll.src='/booth/drag-scroll.js';document.head.append(scroll)
   }
   let lastWorkflow = ''
+  let visibleWorkflows = new Set()
   let uiBase = null
   const runtimeReady = fetch('/runtime-config.json').then(response=>response.ok?response.json():null).then(runtime=>{
     if(!runtime?.temporalUi)return
@@ -36,12 +37,16 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
     const loopback = host => ['localhost','127.0.0.1','[::1]','::1'].includes(host)
     const localUi = loopback(location.hostname) && loopback(url.hostname) && /\/namespaces\/[^/]+\/workflows(?:\/|$)/.test(url.pathname)
     const declaredWorkflow = marked && /\/namespaces\/[^/]+(?:\/workflows(?:\/|$)|\/?$)/.test(url.pathname)
-    return declaredWorkflow || localUi || (url.origin===location.origin && url.pathname.startsWith('/_temporal/')) ||
+    // A station's page origin is its local gateway while hosted demos link to the hosted
+    // origin, so the proxied UI's path identifies it on any host.
+    const proxiedUi = /^\/_temporal\/[^/]+\/namespaces\/[^/]+(?:\/workflows(?:\/|$)|\/?$)/.test(url.pathname)
+    return declaredWorkflow || localUi || proxiedUi || (url.origin===location.origin && url.pathname.startsWith('/_temporal/')) ||
       url.origin==='https://cloud.temporal.io'
   }
   function embeddedTemporalUrl(url,marked=false) {
     if(!isTemporalLink(url,marked))return null
-    if(!uiBase)return null
+    // The launchpad maps every workflow message itself; a failed config request must not stop it.
+    if(!uiBase)return url.href
     const root=uiBase.pathname.replace(/\/$/,'')
     if(url.origin===location.origin && (url.pathname===root || url.pathname.startsWith(root+'/')))return url.href
     const route=url.pathname.match(/\/namespaces\/([^/]+)(?:\/workflows(\/.*)?)?\/?$/)
@@ -57,7 +62,7 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
     return destination.href
   }
   function publishWorkflow() {
-    const links = [...document.querySelectorAll('a[href]')].map(anchor => ({anchor,url:new URL(anchor.href, location.href)}))
+    const links = [...document.querySelectorAll('a[href]')].filter(anchor=>URL.canParse(anchor.href,location.href)).map(anchor => ({anchor,url:new URL(anchor.href, location.href)}))
     for(const {anchor,url} of links){
       if(!isTemporalLink(url,anchor.hasAttribute('data-booth-workflow')))continue
       anchor.removeAttribute('target')
@@ -66,7 +71,11 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
       const label=anchor.textContent.replace(/↗/g,'').replace('Open execution','View workflow').trim()
       if(label!==anchor.textContent)anchor.textContent=label
     }
-    const latest=links.map(({anchor,url})=>embeddedTemporalUrl(url,anchor.hasAttribute('data-booth-workflow'))).filter(value=>value && /\/workflows\/[^/?#]+/.test(new URL(value).pathname)).at(-1)
+    // Follow the link that just appeared, not the last one in the page: finished runs can stay
+    // in the DOM after it. data-booth-inspect links (other runs, child agents) open only when tapped.
+    const workflows=links.filter(({anchor})=>!anchor.hasAttribute('data-booth-inspect')).map(({anchor,url})=>embeddedTemporalUrl(url,anchor.hasAttribute('data-booth-workflow'))).filter(value=>value && /\/workflows\/[^/?#]+/.test(new URL(value).pathname))
+    const latest=workflows.filter(value=>!visibleWorkflows.has(value)).at(-1)
+    visibleWorkflows=new Set(workflows)
     if (latest && latest !== lastWorkflow) {
       lastWorkflow = latest
       parent.postMessage({type:'booth:workflow', url:latest}, location.origin)
@@ -167,7 +176,7 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
   function observe() {
     document.addEventListener('click', event => {
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
-      if(!anchor || parent === window) return
+      if(!anchor || parent === window || !URL.canParse(anchor.href,location.href)) return
       const destination = new URL(anchor.href,location.href)
       const marked=anchor.hasAttribute('data-booth-workflow')
       if(isTemporalLink(destination,marked)) {

@@ -365,7 +365,7 @@ function Backoff({ retry, temporalUrl }: { retry: Retry; temporalUrl: string }) 
       <div>Attempt {retry.attempt}: {explainFailure(retry.last_failure)}</div>
       <div>Waits between attempts, from the Retry Policy: {waits.length ? waits.map((w) => `${w}s`).join(" · ") : "none yet"}
         {retry.next_attempt_in !== null && <> · next attempt in {Math.max(0, Math.ceil(retry.next_attempt_in))}s</>}</div>
-      <div>Failed attempts spend no tokens. <a data-booth-workflow="true" href={temporalUrl} target="_blank" rel="noreferrer">See the pending Activity in Temporal ↗</a></div>
+      <div>Failed attempts spend no tokens. <a data-booth-workflow="true" data-booth-inspect="true" href={temporalUrl} target="_blank" rel="noreferrer">See the pending Activity in Temporal ↗</a></div>
     </div>
   );
 }

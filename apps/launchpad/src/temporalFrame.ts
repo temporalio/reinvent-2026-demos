@@ -38,10 +38,20 @@ export function preferDarkTemporalUi() {
   }
 }
 
+/** A kiosk has no tab bar: Temporal UI's own new-tab links to itself stay in the panel. */
+function keepInPanel(event: Event) {
+  const link = (event.target as Element | null)?.closest?.('a[href][target]') as HTMLAnchorElement | null
+  if (!link || !URL.canParse(link.href)) return
+  const url = new URL(link.href)
+  if (url.origin === window.location.origin && url.pathname.startsWith('/_temporal/')) link.removeAttribute('target')
+}
+
 /** Hide Temporal UI's navigation chrome. Call on every iframe load. */
 export function styleTemporalFrame(frame: HTMLIFrameElement) {
   const doc = loadedDocument(frame)
   if (!doc) return
+  // Capture runs before Temporal UI's router, which leaves targeted links to the browser.
+  doc.addEventListener('click', keepInPanel, true)
   if (!doc.getElementById(CHROME_STYLE_ID)) {
     const style = doc.createElement('style')
     style.id = CHROME_STYLE_ID

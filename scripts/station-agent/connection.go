@@ -123,6 +123,8 @@ func (a *Agent) connection(w http.ResponseWriter, r *http.Request) {
 }
 
 const connectionPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Station connection and runtime</title>
+<style>html.kiosk *{cursor:none!important;-webkit-user-select:none!important;user-select:none!important}html.kiosk input{-webkit-user-select:text!important;user-select:text!important}</style>
+<script>try{document.documentElement.classList.toggle('kiosk',localStorage.getItem('reinvent-cursor-hidden-v1')!=='false')}catch{document.documentElement.classList.add('kiosk')}</script>
 <style>body{background:#0a0c24;color:#eee;font:22px system-ui;margin:24px}main{max-width:700px;margin:auto}button,input{font:inherit;padding:12px;margin:4px;border:2px solid #8980ff;border-radius:8px;background:#191936;color:white;min-height:58px}input{box-sizing:border-box;width:100%}.keys-row{display:grid;gap:2px;margin:5px 0}.keys-row button{padding:5px;margin:0;min-width:0;font-size:20px}button{touch-action:manipulation}#status,#runtime-status{overflow-wrap:anywhere}a{color:#9df}section{margin:24px 0;padding-bottom:20px;border-bottom:1px solid #454268}h1{font-size:32px}h2{font-size:26px}.scroll-controls{position:fixed;right:8px;bottom:8px;display:flex;gap:4px}.scroll-control{width:58px;background:#191936}body{padding-bottom:72px}</style>
 <main><h1>Station connection and runtime</h1>
 <section><h2>Demo connection</h2><p>This booth uses its own internet connection. The control laptop can be disconnected.</p><p id="runtime-status" role="status">Checking this station…</p>

@@ -8,7 +8,7 @@ const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.Comm
 
 test('loaded workflow frames receive one booth keyboard without replacing their document',()=>{
  const exports={},children=[]
- const doc={readyState:'complete',location:{href:'http://booth/_temporal/primary/namespaces/default/workflows'},getElementById:id=>children.find(node=>node.id===id),createElement:tag=>({tag}),head:{append:(...nodes)=>children.push(...nodes)}}
+ const doc={readyState:'complete',location:{href:'http://booth/_temporal/primary/namespaces/default/workflows'},getElementById:id=>children.find(node=>node.id===id),addEventListener(){},createElement:tag=>({tag}),head:{append:(...nodes)=>children.push(...nodes)}}
  vm.runInNewContext(code,{exports})
  const frame={contentDocument:doc}
  exports.styleTemporalFrame(frame);exports.styleTemporalFrame(frame)
