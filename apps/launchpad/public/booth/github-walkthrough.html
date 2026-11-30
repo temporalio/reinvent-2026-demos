@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recorded GitHub walkthrough</title>
+<link rel="stylesheet" href="/assets/css/temporal-theme.css">
+<link rel="stylesheet" href="/assets/css/cosmic-pop-theme.css">
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{display:flex;flex-direction:column;background:#131313;color:#f5f5f5;font:clamp(14px,1.5vw,24px)/1.35 sans-serif}header{padding:.5rem .75rem;flex:none}h1{font-size:1em;font-weight:600;margin:0;color:#a9a9ff}header p{font-size:.8em;margin:.2rem 0 0;color:#bbb}video{display:block;flex:1;min-height:0;width:100%;object-fit:contain;background:#0b0b10}footer{flex:none;padding:.5rem .75rem;display:grid;gap:.5rem}.playback{display:flex;align-items:center;gap:.5rem}.playback input{min-width:0;flex:1;accent-color:#8185ff}.chapters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem}button{font:inherit;font-size:.85em;color:#f5f5f5;background:#202036;border:1px solid #7777a0;padding:.5rem;min-height:48px;touch-action:manipulation;cursor:pointer}button:focus-visible{outline:3px solid #d0f900;outline-offset:1px}button:hover{background:#303050}output{font: .75em monospace;white-space:nowrap}#notice{margin:0;color:#ffe44a;font-size:.8em}#notice:empty{display:none}@media(max-width:600px){.chapters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><h1>Recorded GitHub walkthrough</h1><p>Example sandbox PR #3. This is a recording, not the current booth run.</p></header>
+<video id="walkthrough" autoplay muted loop playsinline preload="metadata" poster="/booth/github-walkthrough-poster.jpg" disablepictureinpicture><source src="/booth/github-walkthrough.mp4" type="video/mp4"></video>
+<footer>
+<div class="playback"><button id="toggle" type="button">Play</button><button id="restart" type="button">Restart</button><input id="position" aria-label="Video position" type="range" min="0" max="1000" value="0"><output id="time" aria-live="off"></output></div>
+<nav class="chapters" id="chapters" aria-label="Walkthrough chapters"></nav><p id="notice" role="status"></p>
+</footer>
+<script src="/booth/github-walkthrough.js"></script>
+</body></html>
