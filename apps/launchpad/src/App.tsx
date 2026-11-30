@@ -8,7 +8,7 @@ import './missionArtwork.css'
 import {ConnectionStatus} from './ConnectionStatus'
 import { useStationControl } from './stationControl'
 import { DisplayArea } from './DisplayArea'
-import { launchRestriction } from './stationPolicy'
+import { launchRestriction, settingsForRuntime } from './stationPolicy'
 import StationControl from './StationControlPanel'
 import { initialLaunchScreen } from './launchNavigation'
 import { readIdlePaused, saveIdlePaused } from './idlePreference'
@@ -34,12 +34,14 @@ export default function App() {
   const [runtimeLoaded,setRuntimeLoaded] = useState(false)
   useEffect(()=>{
     const controller=new AbortController()
-    fetch('/runtime-config.json',{signal:controller.signal,cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(config=>{
+    let retry:ReturnType<typeof setTimeout>|undefined
+    function load(){void fetch('/runtime-config.json',{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(config=>{
       if(!config || !['local','hosted'].includes(config.mode) || (config.availableDemos!==undefined && (!Array.isArray(config.availableDemos) || !config.availableDemos.every((value:unknown)=>typeof value==='string'))))throw Error('Invalid station configuration')
       if(config.temporalUi){const url=new URL(config.temporalUi,window.location.origin); if(url.origin!==window.location.origin || !url.pathname.startsWith('/_temporal/'))throw Error('Invalid Temporal UI route')}
       setRuntime(config); setRuntimeLoaded(true)
-    }).catch(error=>{if(error.name!=='AbortError'){setRuntime({mode:'hosted',availableDemos:[],temporalUi:null,notice:'Station settings could not be loaded. Reload before launching a demo.'});setRuntimeLoaded(true)}})
-    return ()=>controller.abort()
+    }).catch(()=>{if(!controller.signal.aborted){setRuntimeLoaded(false);retry=setTimeout(load,5000)}})}
+    load()
+    return ()=>{controller.abort();clearTimeout(retry)}
   },[])
   useEffect(()=>{
     function navigateFromDemo(event:MessageEvent) {
@@ -51,7 +53,7 @@ export default function App() {
     return ()=>window.removeEventListener('message',navigateFromDemo)
   },[])
   function unavailable(demo: (typeof catalog)[number]): string | null {
-    const settings=new URLSearchParams(window.location.search).get('managed')==='1'?{...control.effective,network_mode:runtime.mode==='local'?'offline' as const:'online' as const}:control.effective
+    const settings=settingsForRuntime(control.effective,runtime,new URLSearchParams(window.location.search).get('managed')==='1')
     return launchRestriction(demo,runtime,settings,runtimeLoaded && control.ready)
   }
   // Admission is recorded once, so later policy changes never unmount an active demo.

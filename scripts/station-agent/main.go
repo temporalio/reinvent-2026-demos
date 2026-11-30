@@ -29,7 +29,7 @@ import (
 	"time"
 )
 
-const version = "8"
+const version = "9"
 
 type Config struct {
 	PhotoArchive string `json:"photo_archive,omitempty"`
@@ -84,6 +84,8 @@ type Agent struct {
 	browserDone    chan error
 	browserStarted time.Time
 	missingPages   int
+	pendingRuntime string
+	runtimeChecks  int
 	commands       chan command
 	repairs        map[string][]time.Time
 	hubSeen        time.Time
@@ -316,6 +318,12 @@ func (a *Agent) apply(preference string, boot bool) error {
 	if !boot && preference == "online" && !internet {
 		return errors.New("hosted demo is unreachable; keeping the current mode")
 	}
+	a.pendingRuntime = ""
+	a.runtimeChecks = 0
+	return a.switchRuntime(target)
+}
+
+func (a *Agent) switchRuntime(target string) error {
 	a.setError("Preparing station launcher")
 	if err := a.ensureLocal(); err != nil {
 		return err
@@ -327,6 +335,36 @@ func (a *Agent) apply(preference string, boot bool) error {
 	a.mu.Unlock()
 	// Restart the dedicated profile on a mode change so no iframe retains its old backend.
 	return a.startBrowser()
+}
+
+// A missing control laptop never participates in this decision. Require two
+// consecutive observations before switching so brief deployment/network blips
+// do not repeatedly restart the kiosk.
+func (a *Agent) reconcileConnectivity(internet bool) error {
+	a.mu.Lock()
+	a.status.Internet = internet
+	a.mu.Unlock()
+	state := a.snapshot()
+	target := choose(state.Preference, internet)
+	if state.Mode == "starting" || state.UpdateState == "updating" || target == state.Mode {
+		a.pendingRuntime = ""
+		a.runtimeChecks = 0
+		return nil
+	}
+	if a.pendingRuntime != target {
+		a.pendingRuntime = target
+		a.runtimeChecks = 0
+	}
+	a.runtimeChecks++
+	if a.runtimeChecks < 2 {
+		return nil
+	}
+	if err := a.switchRuntime(target); err != nil {
+		return err
+	}
+	a.pendingRuntime = ""
+	a.runtimeChecks = 0
+	return nil
 }
 
 // Updates open a fixed installed command in Terminal, outside this LaunchAgent.
@@ -767,7 +805,7 @@ func main() {
 	}
 	defer file.Close()
 	log.SetOutput(file)
-	a := &Agent{cfg: cfg, client: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}, commands: make(chan command, 1), reviewWake: make(chan struct{}, 1), simulate: *simulate, status: Status{Mode: "starting", Preference: "auto", Version: version}}
+	a := &Agent{cfg: cfg, client: &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil, MaxIdleConns: 16, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 3 * time.Second}, CheckRedirect: func(r *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}, commands: make(chan command, 1), reviewWake: make(chan struct{}, 1), simulate: *simulate, status: Status{Mode: "starting", Preference: "auto", Version: version}}
 	if b, e := os.ReadFile(filepath.Join(cfg.Support, "control-hub.json")); e == nil {
 		var saved struct {
 			Hub string `json:"hub"`
@@ -810,7 +848,7 @@ func main() {
 	defer watchdog.Stop()
 	health := time.NewTicker(45 * time.Second)
 	defer health.Stop()
-	connect := time.NewTicker(15 * time.Second)
+	connect := time.NewTicker(5 * time.Second)
 	defer connect.Stop()
 	retry := time.NewTicker(time.Minute)
 	defer retry.Stop()
@@ -858,10 +896,9 @@ func main() {
 				}
 			}
 		case <-connect.C:
-			ok := a.check(a.cfg.Hosted)
-			a.mu.Lock()
-			a.status.Internet = ok
-			a.mu.Unlock()
+			if err = a.reconcileConnectivity(a.check(a.cfg.Hosted)); err != nil {
+				a.setError(err.Error())
+			}
 		}
 	}
 }
