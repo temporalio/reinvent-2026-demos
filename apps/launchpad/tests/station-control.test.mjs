@@ -250,3 +250,17 @@ test('visibility inherits and caches independently of On/Off',async()=>{
  assert.equal(reboot.get().effective.demo_hidden.tacos,true)
  assert.equal(reboot.get().effective.demo_enabled.tacos,true)
 })
+
+test('a managed hosted booth can launch enabled demos after the laptop disconnects',async()=>{
+ const {settingsForRuntime,launchRestriction}=await import('../src/stationPolicy.ts')
+ const saved=state();saved.global.network_mode='offline';saved.global.demo_enabled.loan=true
+ let connected=true
+ const client=load({url:'http://127.0.0.1:15103/?station=4&managed=1',fetch:async()=>{if(!connected)throw Error('Laptop unplugged');return response(saved)}})
+ await client.get().refresh();connected=false;await client.get().refresh()
+ const control=client.get(),runtime={mode:'hosted'}
+ assert.equal(control.source,'cache');assert.equal(control.ready,true)
+ const effective=settingsForRuntime(control.effective,runtime,true)
+ assert.equal(effective.network_mode,'online')
+ assert.equal(launchRestriction({id:'loan',tentative:false},runtime,effective,control.ready),null)
+ assert.equal(launchRestriction({id:'loan',tentative:false},runtime,{...effective,demo_enabled:{loan:false}},control.ready),'Disabled for this station')
+})

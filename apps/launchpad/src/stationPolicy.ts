@@ -16,3 +16,8 @@ export function launchRestriction(demo:{id:string;tentative:boolean;kind?:string
   }
   return null
 }
+
+/** A managed booth's actual runtime controls connectivity, including with a cached laptop policy. */
+export function settingsForRuntime(settings:LaunchSettings,runtime:LaunchRuntime,managed:boolean):LaunchSettings {
+  return managed?{...settings,network_mode:runtime.mode==='local'?'offline':'online'}:settings
+}

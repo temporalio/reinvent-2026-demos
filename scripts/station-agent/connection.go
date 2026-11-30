@@ -1,11 +1,14 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -24,7 +27,11 @@ func validHub(value string) bool {
 		return false
 	}
 	ip := net.ParseIP(u.Hostname())
-	return ip != nil && (ip.IsPrivate() || ip.IsLoopback())
+	if ip != nil {
+		return ip.IsPrivate() || ip.IsLoopback()
+	}
+	host := strings.ToLower(u.Hostname())
+	return strings.HasSuffix(host, ".local") && regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`).MatchString(strings.TrimSuffix(host, ".local"))
 }
 func (a *Agent) connection(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -40,7 +47,8 @@ func (a *Agent) connection(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"hub": a.hubOrigin(), "original": a.cfg.Hub})
+		state := a.snapshot()
+		json.NewEncoder(w).Encode(map[string]any{"hub": a.hubOrigin(), "original": a.cfg.Hub, "mode": state.Mode, "preference": state.Preference, "internet": state.Internet, "error": state.Error})
 		return
 	}
 	if r.Method != "POST" {
@@ -52,11 +60,33 @@ func (a *Agent) connection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Hub   string `json:"hub"`
-		Reset bool   `json:"reset"`
+		Hub        string `json:"hub"`
+		Preference string `json:"preference"`
+		Reset      bool   `json:"reset"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body) != nil {
 		http.Error(w, "Invalid address", 400)
+		return
+	}
+	if body.Preference != "" {
+		if (body.Preference != "auto" && body.Preference != "offline") || body.Hub != "" || body.Reset {
+			http.Error(w, "Choose automatic or forced offline mode", 400)
+			return
+		}
+		nonce := make([]byte, 16)
+		if _, err := rand.Read(nonce); err != nil {
+			http.Error(w, "Could not queue runtime change", 500)
+			return
+		}
+		cmd := command{ID: hex.EncodeToString(nonce), Kind: body.Preference, Expires: time.Now().Unix() + 120}
+		select {
+		case a.commands <- cmd:
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusAccepted)
+			json.NewEncoder(w).Encode(map[string]string{"status": "queued", "preference": body.Preference})
+		default:
+			http.Error(w, "Station is busy; try again", http.StatusConflict)
+		}
 		return
 	}
 	value := strings.TrimRight(body.Hub, "/")
@@ -64,7 +94,7 @@ func (a *Agent) connection(w http.ResponseWriter, r *http.Request) {
 		value = a.cfg.Hub
 	}
 	if !validHub(value) {
-		http.Error(w, "Use the laptop's local IP address and port", 400)
+		http.Error(w, "Use the laptop's local IP address or .local hostname and port", 400)
 		return
 	}
 	// Validate the paired laptop's signed reply before saving. Never accept commands from this probe.
@@ -92,12 +122,22 @@ func (a *Agent) connection(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"hub": value})
 }
 
-const connectionPage = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Control laptop connection</title>
-<style>body{background:#0a0c24;color:#eee;font:24px system-ui;margin:24px}main{max-width:650px;margin:auto}button,input{font:inherit;padding:16px;margin:5px;border:2px solid #8980ff;background:#191936;color:white;min-height:64px}input{box-sizing:border-box;width:100%}.keys{display:grid;grid-template-columns:repeat(3,1fr)}button{touch-action:manipulation}#status{overflow-wrap:anywhere}a{color:#9df}</style>
-<main><h1>Control laptop connection</h1><p>Enter the laptop's Wi-Fi IP address. Keep port 15101 unless you changed it.</p>
-<label>IP address<input id="ip" readonly></label><label>Port<input id="port" readonly value="15101"></label>
-<div class="keys" id="keys"></div><button id="save">Test &amp; save</button><button id="reset">Restore original address</button><p id="status" role="status"></p><a href="/config">Back to station settings</a></main>
-<script>let field=document.querySelector('#ip');let current;const status=document.querySelector('#status');for(const id of ['ip','port'])document.getElementById(id).onclick=()=>{field=document.getElementById(id);field.style.outline='3px solid #0dd'};
-for(const key of ['1','2','3','4','5','6','7','8','9','.','0','⌫','Clear']){const b=document.createElement('button');b.textContent=key;b.onclick=()=>{field.value=key==='Clear'?'':key==='⌫'?field.value.slice(0,-1):(field.value+key).slice(0,field.id==='ip'?15:5)};document.querySelector('#keys').append(b)}
-fetch('/station-connection/settings').then(r=>r.json()).then(v=>{current=v.hub;const u=new URL(v.hub);ip.value=u.hostname;port.value=u.port||'80';status.textContent='Saved: '+v.hub}).catch(()=>status.textContent='Could not read saved address');
-async function save(reset){document.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='Checking paired laptop…';try{const r=await fetch('/station-connection/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Station-Connection':'1'},body:JSON.stringify({hub:'http://'+ip.value+':'+port.value,reset})});if(!r.ok)throw Error(await r.text());const v=await r.json();status.textContent='Connected and saved: '+v.hub;const u=new URL(v.hub);ip.value=u.hostname;port.value=u.port||'80'}catch(e){status.textContent=e.message}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}}document.querySelector('#save').onclick=()=>save(false);document.querySelector('#reset').onclick=()=>save(true);</script>`
+const connectionPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Station connection and runtime</title>
+<style>body{background:#0a0c24;color:#eee;font:22px system-ui;margin:24px}main{max-width:700px;margin:auto}button,input{font:inherit;padding:12px;margin:4px;border:2px solid #8980ff;border-radius:8px;background:#191936;color:white;min-height:58px}input{box-sizing:border-box;width:100%}.keys-row{display:grid;gap:2px;margin:5px 0}.keys-row button{padding:5px;margin:0;min-width:0;font-size:20px}button{touch-action:manipulation}#status,#runtime-status{overflow-wrap:anywhere}a{color:#9df}section{margin:24px 0;padding-bottom:20px;border-bottom:1px solid #454268}h1{font-size:32px}h2{font-size:26px}</style>
+<main><h1>Station connection and runtime</h1>
+<section><h2>Demo connection</h2><p>This booth uses its own internet connection. The control laptop can be disconnected.</p><p id="runtime-status" role="status">Checking this station…</p>
+<button id="auto">Automatic: online when available</button><button id="offline">Force offline</button><p>Changing mode reopens the booth page. Automatic mode returns online when the hosted demos are reachable. Force offline stays local until you change it.</p></section>
+<section><h2>Control laptop address</h2><p>Enter the laptop’s current Wi-Fi IP address or its .local hostname. Keep port 15101 unless you changed it. A .local hostname can follow IP changes when the network supports Bonjour.</p>
+<label>IP address or .local hostname<input id="ip" readonly></label><label>Port<input id="port" readonly value="15101"></label>
+<div id="keys"></div><button id="save">Test &amp; save address</button><button id="reset">Restore original address</button><p id="status" role="status"></p></section><a href="/config">Back to station settings</a></main>
+<script>const ip=document.querySelector('#ip'),port=document.querySelector('#port'),statusText=document.querySelector('#status'),runtimeStatus=document.querySelector('#runtime-status');let field=ip,modePending=false;
+for(const input of [ip,port])input.onclick=()=>{field=input;for(const other of [ip,port])other.style.outline=other===input?'3px solid #0dd':''};
+for(const row of ['1234567890'.split(''),'qwertyuiop'.split(''),'asdfghjkl'.split(''),'zxcvbnm'.split(''),['.','-','.local','⌫','Clear']]){const el=document.createElement('div');el.className='keys-row';el.style.gridTemplateColumns='repeat('+row.length+',minmax(0,1fr))';for(const key of row){const b=document.createElement('button');b.textContent=key;b.onclick=()=>{if(field===port && !['⌫','Clear'].includes(key) && !/^[0-9]$/.test(key))return;field.value=key==='Clear'?'':key==='⌫'?field.value.slice(0,-1):(field.value+key).slice(0,field===ip?253:5)};el.append(b)}document.querySelector('#keys').append(el)}
+function showRuntime(v){runtimeStatus.textContent='Current runtime: '+v.mode+'. Mode: '+(v.preference==='offline'?'Forced offline':'Automatic')+'. Hosted demos reachable: '+(v.internet?'yes':'no')+'.';if(v.error){runtimeStatus.textContent+=' '+v.error;if(modePending && v.error!=='Preparing station launcher'){modePending=false;busy(false)}}}
+fetch('/station-connection/settings').then(r=>r.json()).then(v=>{const u=new URL(v.hub);ip.value=u.hostname;port.value=u.port||'80';statusText.textContent='Saved: '+v.hub;showRuntime(v)}).catch(()=>statusText.textContent='Could not read station settings');
+setInterval(()=>fetch('/station-connection/settings').then(r=>r.json()).then(showRuntime).catch(()=>{}),5000);
+function busy(value){document.querySelectorAll('button').forEach(b=>b.disabled=value)}
+async function post(body){const r=await fetch('/station-connection/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Station-Connection':'1'},body:JSON.stringify(body)});if(!r.ok)throw Error(await r.text());return r.json()}
+async function save(reset){busy(true);statusText.textContent='Checking paired laptop…';try{const v=await post({hub:'http://'+ip.value+':'+port.value,reset});statusText.textContent='Connected and saved: '+v.hub;const u=new URL(v.hub);ip.value=u.hostname;port.value=u.port||'80'}catch(e){statusText.textContent=e.message}finally{busy(false)}}
+async function mode(preference){if(!confirm('Reopen this booth in '+(preference==='auto'?'automatic':'forced offline')+' mode?'))return;busy(true);modePending=true;runtimeStatus.textContent='Changing this station’s runtime…';try{await post({preference});runtimeStatus.textContent='Change queued. The booth page will reopen.'}catch(e){runtimeStatus.textContent=e.message;modePending=false;busy(false)}}
+document.querySelector('#save').onclick=()=>save(false);document.querySelector('#reset').onclick=()=>save(true);document.querySelector('#auto').onclick=()=>mode('auto');document.querySelector('#offline').onclick=()=>mode('offline');</script>`

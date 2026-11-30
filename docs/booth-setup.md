@@ -130,3 +130,26 @@ To re-pair, run `./scripts/fetch-booth-config.sh 192.168.86.108 3` with a fresh
 code, then run `./scripts/local.sh` again.
 
 [Control-laptop commands](control-setup.md) · [How it works](STATION-SUPERVISOR.md)
+
+## Automatic runtime and changing the laptop address
+
+Supervisor version 9 checks the hosted demo endpoint from each Mini every five
+seconds. Two consecutive failures switch to the prepared local runtime; two
+successes return it online. The control laptop is not part of this check.
+Unplugging it retains cached demo, hidden-demo and display settings. Runtime
+switches reopen the booth page; Workflows stay in their original Temporal runtime.
+
+Automatic is the default. An explicit **Force offline** stays offline until an
+administrator selects **Automatic** again. On the laptop, choose **Choose
+available runtime** to restore automatic behavior.
+
+On a Mini, tap Ziggy, then **Open station connection and runtime settings**. This
+local touchscreen page works without the laptop and also lives at
+`http://127.0.0.1:15103/station-connection`. Restore Automatic mode, force offline,
+or test and save the laptop’s current Wi-Fi address. Address changes retain
+pairing and verify the laptop’s signed reply before saving.
+
+A hostname such as `control-laptop.local` can follow IP changes when the venue
+permits Bonjour. On the laptop, run `scutil --get LocalHostName` and append
+`.local`. The page has an alphabetic and numeric touch keyboard. If Bonjour cannot
+reach the laptop, enter its current Wi-Fi IP. Keep port `15101` unless changed.
