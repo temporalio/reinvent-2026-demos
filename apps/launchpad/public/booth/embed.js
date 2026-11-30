@@ -21,6 +21,9 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
   const keyboard = document.createElement('script')
   keyboard.src = '/booth/touch-keyboard.js'
   document.head.append(keyboard)
+  if(document.documentElement.dataset.demo==='agentic-sdlc'){
+    const scroll=document.createElement('script');scroll.src='/booth/drag-scroll.js';document.head.append(scroll)
+  }
   let lastWorkflow = ''
   let uiBase = null
   const runtimeReady = fetch('/runtime-config.json').then(response=>response.ok?response.json():null).then(runtime=>{
@@ -28,21 +31,27 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
     const url=new URL(runtime.temporalUi,location.origin)
     if(url.origin===location.origin && url.pathname.startsWith('/_temporal/'))uiBase=url
   }).catch(()=>{})
-  function isTemporalLink(url) {
+  function isTemporalLink(url,marked=false) {
     if(url.username || url.password || !['http:','https:'].includes(url.protocol))return false
     const loopback = host => ['localhost','127.0.0.1','[::1]','::1'].includes(host)
     const localUi = loopback(location.hostname) && loopback(url.hostname) && /\/namespaces\/[^/]+\/workflows(?:\/|$)/.test(url.pathname)
-    return localUi || (url.origin===location.origin && url.pathname.startsWith('/_temporal/')) ||
-      (url.origin==='https://cloud.temporal.io' && /^\/namespaces\/[^/]+\/workflows(?:\/|$)/.test(url.pathname))
+    const declaredWorkflow = marked && /\/namespaces\/[^/]+(?:\/workflows(?:\/|$)|\/?$)/.test(url.pathname)
+    return declaredWorkflow || localUi || (url.origin===location.origin && url.pathname.startsWith('/_temporal/')) ||
+      url.origin==='https://cloud.temporal.io'
   }
-  function embeddedTemporalUrl(url) {
-    if(!isTemporalLink(url))return null
-    if(url.origin===location.origin && url.pathname.startsWith('/_temporal/'))return url.href
+  function embeddedTemporalUrl(url,marked=false) {
+    if(!isTemporalLink(url,marked))return null
     if(!uiBase)return null
-    const route=url.pathname.match(/\/workflows(\/.*)?$/)
-    if(!route || !/\/workflows\/?$/.test(uiBase.pathname))return null
+    const root=uiBase.pathname.replace(/\/$/,'')
+    if(url.origin===location.origin && (url.pathname===root || url.pathname.startsWith(root+'/')))return url.href
+    const route=url.pathname.match(/\/namespaces\/([^/]+)(?:\/workflows(\/.*)?)?\/?$/)
+    if(!route)return null
     const destination=new URL(uiBase.href)
-    destination.pathname=destination.pathname.replace(/\/workflows\/?$/,'/workflows')+(route[1]||'')
+    if(/\/namespaces\/[^/]+\/workflows\/?$/.test(uiBase.pathname)) {
+      destination.pathname=uiBase.pathname.replace(/\/$/,'')+(route[2]||'')
+    } else if(/^\/_temporal\/[^/]+\/?$/.test(uiBase.pathname)) {
+      destination.pathname=uiBase.pathname.replace(/\/$/,'')+'/namespaces/'+route[1]+'/workflows'+(route[2]||'')
+    } else return null
     destination.search=url.search
     destination.hash=url.hash
     return destination.href
@@ -50,14 +59,14 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
   function publishWorkflow() {
     const links = [...document.querySelectorAll('a[href]')].map(anchor => ({anchor,url:new URL(anchor.href, location.href)}))
     for(const {anchor,url} of links){
-      if(!isTemporalLink(url))continue
+      if(!isTemporalLink(url,anchor.hasAttribute('data-booth-workflow')))continue
       anchor.removeAttribute('target')
       anchor.setAttribute('data-booth-temporal','true')
       anchor.title='Show workflow in the lower Temporal UI panel'
       const label=anchor.textContent.replace(/↗/g,'').replace('Open execution','View workflow').trim()
       if(label!==anchor.textContent)anchor.textContent=label
     }
-    const latest=links.map(({url})=>embeddedTemporalUrl(url)).filter(value=>value && /\/workflows\/[^/?#]+/.test(new URL(value).pathname)).at(-1)
+    const latest=links.map(({anchor,url})=>embeddedTemporalUrl(url,anchor.hasAttribute('data-booth-workflow'))).filter(value=>value && /\/workflows\/[^/?#]+/.test(new URL(value).pathname)).at(-1)
     if (latest && latest !== lastWorkflow) {
       lastWorkflow = latest
       parent.postMessage({type:'booth:workflow', url:latest}, location.origin)
@@ -160,11 +169,12 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
       if(!anchor || parent === window) return
       const destination = new URL(anchor.href,location.href)
-      if(isTemporalLink(destination)) {
+      const marked=anchor.hasAttribute('data-booth-workflow')
+      if(isTemporalLink(destination,marked)) {
         event.preventDefault()
         event.stopPropagation()
         void runtimeReady.then(()=>{
-          const url=embeddedTemporalUrl(destination)
+          const url=embeddedTemporalUrl(destination,marked)||uiBase?.href
           if(url)parent.postMessage({type:'booth:workflow',url:/\/workflows\/[^/?#]+/.test(new URL(url).pathname)?url:lastWorkflow||url,activate:true},location.origin)
         })
         return

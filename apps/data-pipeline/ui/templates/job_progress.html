@@ -23,7 +23,7 @@
     <p id="retry-note" class="muted"></p>
     <h2 class="small-heading">Input manifest</h2>
     <pre class="manifest-preview small-preview">{{ manifest.preview }}</pre>
-    {% if workflow_url %}<a id="workflow-link" class="pipeline-button" href="{{ workflow_url }}">View workflow</a>{% endif %}
+    {% if workflow_url %}<a data-booth-workflow="true" id="workflow-link" class="pipeline-button" href="{{ workflow_url }}">View workflow</a>{% endif %}
     <a class="pipeline-button secondary" id="restart" href="/data-pipeline/?booth=1">Start another shipment</a>
   </section>
 </div>

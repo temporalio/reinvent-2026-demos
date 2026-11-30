@@ -435,3 +435,23 @@ html[data-shared-stage=true][data-demo=photobooth] .pb-split.even:has(.pb-recipi
   html[data-shared-stage=true][data-demo=photobooth] .pb-recipient { grid-row:1; }
 }
 html[data-shared-stage=true][data-demo=photobooth] .pb-recipient .osk-field-row { flex-direction:column; }
+
+/* SDLC's content column is narrower than its iframe; never squeeze header or card rows. */
+html[data-shared-stage=true][data-demo=agentic-sdlc] .body {overflow:auto;overscroll-behavior:contain;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .stage {overflow:visible;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .stage>.act {flex:0 0 auto;overflow:visible;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .run-head {flex-direction:column;align-items:stretch;min-width:0;gap:.8rem;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .run-title {flex-wrap:wrap;flex:0 0 auto;align-items:flex-start;min-width:0;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .run-title .heading {flex:1 1 100%;min-width:0;white-space:normal;overflow-wrap:anywhere;margin:0;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .run-title :is(.badge,.status-badge,.gh-chips) {max-width:100%;flex-shrink:0;white-space:normal;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .run-meters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;min-width:0;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .run-meters .meter {min-width:0;overflow-wrap:anywhere;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .run-meters>.button {grid-column:1/-1;max-width:100%;white-space:normal;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] :is(.run-grid,.change-grid) {display:flex;flex-direction:column;flex:none;overflow:visible;min-width:0;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .change-grid>.card {flex:none;min-width:0;overflow:visible;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .versions li {display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;overflow-wrap:anywhere;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .change-grid .data-table {width:100%;table-layout:fixed;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .change-grid :is(td,th) {overflow-wrap:anywhere;white-space:normal;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .run-grid>.card {flex:none;min-height:18rem;overflow:visible;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .agent-grid {max-height:32rem;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] .presenter-bar .run-picker {height:auto;min-height:3rem;text-overflow:ellipsis;white-space:nowrap;}

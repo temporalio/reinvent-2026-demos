@@ -329,7 +329,7 @@ function updateWfStrip(): void {
   // A link (not clickable in flight) lets the booth's lower Temporal UI panel follow this workflow.
   const target=net.workflowUrl?new URL(net.workflowUrl,location.origin):null;
   const workflowUrl=target?.pathname.startsWith('/_temporal/')?target.pathname+target.search+target.hash:net.workflowUrl;
-  const id = workflowUrl ? h('a', { href: workflowUrl, onclick:(event:Event)=>{
+  const id = workflowUrl ? h('a', { 'data-booth-workflow':'true', href: workflowUrl, onclick:(event:Event)=>{
     if(parent!==window){event.preventDefault();parent.postMessage({type:'booth:workflow',url:workflowUrl,activate:true},location.origin);}
   } }, net.workflowId) : net.workflowId;
   wfStrip.replaceChildren('◉ Temporal workflow ', id,

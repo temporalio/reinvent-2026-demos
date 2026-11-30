@@ -91,7 +91,7 @@ export function RunConsole({ view, feeds, config, onError }: {
             <span className="meter-value">{(run.usage.input_tokens + run.usage.output_tokens).toLocaleString()}</span>
             <span className="muted">{run.usage.requests} model calls</span>
           </div>
-          <a className="button small secondary ultraviolet" href={temporalLink(config.temporal_ui, view.workflow_id, view.temporal_run_id)} target="_blank" rel="noreferrer">Open in Temporal</a>
+          <a className="button small secondary ultraviolet" data-booth-workflow="true" href={temporalLink(config.temporal_ui, view.workflow_id, view.temporal_run_id)} target="_blank" rel="noreferrer">Open in Temporal</a>
         </div>
       </header>
 
@@ -365,7 +365,7 @@ function Backoff({ retry, temporalUrl }: { retry: Retry; temporalUrl: string }) 
       <div>Attempt {retry.attempt}: {explainFailure(retry.last_failure)}</div>
       <div>Waits between attempts, from the Retry Policy: {waits.length ? waits.map((w) => `${w}s`).join(" · ") : "none yet"}
         {retry.next_attempt_in !== null && <> · next attempt in {Math.max(0, Math.ceil(retry.next_attempt_in))}s</>}</div>
-      <div>Failed attempts spend no tokens. <a href={temporalUrl} target="_blank" rel="noreferrer">See the pending Activity in Temporal ↗</a></div>
+      <div>Failed attempts spend no tokens. <a data-booth-workflow="true" href={temporalUrl} target="_blank" rel="noreferrer">See the pending Activity in Temporal ↗</a></div>
     </div>
   );
 }

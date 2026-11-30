@@ -71,7 +71,7 @@
     <div class="brand"><img src={logo} alt="Temporal" width="132" height="34"/><div><p class="eyebrow">Agent Harness · Human in the loop</p><h1 class="title">Ziggy, a durable travel agent</h1></div></div>
     <nav class="links" aria-label="Views">
       <button class="button secondary" onclick={()=>void allTrips()} disabled={creating!==null}>All trips</button>
-      {#if workflowLink}<a class="button secondary" href={workflowLink} target="_blank" rel="noreferrer">View workflow</a>{/if}
+      {#if workflowLink}<a data-booth-workflow="true" class="button secondary" href={workflowLink} target="_blank" rel="noreferrer">View workflow</a>{/if}
       <a class="button secondary" href={consoleLink}>Harness console</a>
       {#if !motion.reduced}<button class="button secondary" aria-pressed={motion.paused} onclick={toggleMotion}>{motion.paused?'Play motion':'Pause motion'}</button>{/if}
       <button class="button primary" onclick={newTrip} disabled={!view||creating!==null}>New trip</button>

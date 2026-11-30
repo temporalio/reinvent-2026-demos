@@ -178,3 +178,11 @@ Tap the Temporal wordmark immediately above **Crash Course** on the screensaver 
 The canvas fills the entire saved demo rectangle, without the lower business or workflow panels. Use **Screensaver**, **Crew**, or a mission button in the footer to leave. The automatic return timer stays paused while the whiteboard is open.
 
 Sketches save in that browser on that Mini and reopen on the next visit. The pen tool starts selected and stays selected between strokes. Finger drawing also works. Use the editor menu to clear the canvas. File import, save, export and image insertion controls are disabled. The editor and fonts ship with the launcher and do not require an internet connection or another service. Pull main and run the normal booth update to install them.
+
+### Temporal workflow links
+
+Demo workflow links select the launcher's bottom **Temporal UI** panel. The launcher guards links created after a run starts, removes new-tab targets and normalizes Cloud, internal-host and local execution URLs onto its configured Temporal proxy. Workflow and run IDs remain intact. Namespace-level links open the configured workflow list.
+
+This covers Tacos, Money Transfer, Data Pipeline, Loan, No Roads, Travel Agent, Agentic SDLC, AgentCore, Photo Booth and Flight Simulator. Flight and Photo reveal the lower panel while preserving the live demo; **Return to full demo** restores their full-area view. Tacos does not offer a second Temporal embed inside its upper panel when embedded in the launcher.
+
+Install the updated launcher with the normal **Update & Restart Booth** action on every Mini. These protections are applied by the launcher even while a hosted demo still serves older link markup.

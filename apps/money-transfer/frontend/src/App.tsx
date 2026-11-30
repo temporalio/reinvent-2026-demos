@@ -207,7 +207,7 @@ function App() {
             Scenario: {scenarioLabel}
           </button>
           <a
-            href={temporalUi?.namespace_url || undefined}
+            data-booth-workflow="true" href={temporalUi?.namespace_url || undefined}
             target="_blank"
             rel="noreferrer"
             aria-disabled={temporalUi?.namespace_url ? undefined : true}
