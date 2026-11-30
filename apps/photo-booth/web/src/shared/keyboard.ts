@@ -1,4 +1,5 @@
 import { h } from './dom';
+import { keyboardPress } from './keyboardPress';
 
 export type KeyboardMode = 'email' | 'text' | 'initials';
 
@@ -19,7 +20,7 @@ export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 
 const ROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const KB_PREF = 'holodeck.keyboard';
-const EMAIL_SHORTCUTS = ['@', '.', '+', '_', '-', '.com', '.io', '.ai', '.org'];
+const EMAIL_SHORTCUTS = ['@', '+', '_', '-', '.com', '.io', '.ai', '.org'];
 
 /**
  * On-screen keyboard + input display. Never relies on the OS keyboard, but
@@ -61,27 +62,30 @@ export function onScreenKeyboard(opts: KeyboardOptions): { el: HTMLElement; valu
     opts.onSubmit(value);
   };
 
+  const keyButton = (label: string, action: () => void, classes = 'osk-key', ariaLabel?: string) =>
+    h('button', { type: 'button', class: classes, 'aria-label': ariaLabel, ...keyboardPress(action) }, label);
+
   const keys: [HTMLButtonElement, string][] = [];
   const rows = ROWS.map((row, i) =>
     h('div', { class: 'osk-row touch-keyboard-row' }, ...[...row].map((ch) => {
-      const b = h('button', { class: 'osk-key', onclick: () => type(shift ? ch.toUpperCase() : ch) }, ch);
+      const b = keyButton(ch, () => type(shift ? ch.toUpperCase() : ch));
       keys.push([b, ch]);
       return b;
     }),
     // Period sits right after "m" (not needed for initials).
-    i === ROWS.length - 1 && mode !== 'initials' ? h('button', { class: 'osk-key', onclick: () => type('.') }, '.') : null),
+    i === ROWS.length - 1 && mode !== 'initials' ? keyButton('.', () => type('.'), 'osk-key', 'Period') : null),
   );
 
-  const backKey = () => h('button', { class: 'osk-key fn back', onclick: back, 'aria-label': 'Backspace' }, '⌫');
+  const backKey = () => keyButton('⌫', back, 'osk-key fn back', 'Backspace');
 
   // Email mode: backspace leads the shortcut row (top-left, next to @).
   const shortcuts = mode !== 'initials'
-    ? h('div', { class: 'osk-row shortcuts touch-keyboard-row' }, backKey(), ...(!opts.textPunctuation ? EMAIL_SHORTCUTS : ['.', ',', '!', '?', '-', '_', '+',  '@', "'"]).map((s) => h('button', { class: 'osk-key fn', onclick: () => type(s) }, s)))
+    ? h('div', { class: 'osk-row shortcuts touch-keyboard-row' }, mode === 'email' ? backKey() : null, ...(!opts.textPunctuation ? EMAIL_SHORTCUTS : [',', '!', '?', '-', '_', '+', '@', "'"]).map((s) => keyButton(s, () => type(s), 'osk-key fn')))
     : null;
 
   const bottom = mode === 'email' ? null : h('div', { class: 'osk-row touch-keyboard-row' },
-    mode === 'text' ? h('button', { class: 'osk-key fn wide', onclick: () => { shift = !shift; render(); } }, '⇧ Shift') : null,
-    mode === 'text' ? h('button', { class: 'osk-key xwide', onclick: () => type(' ') }, 'space') : null,
+    mode === 'text' ? keyButton('⇧ Shift', () => { shift = !shift; render(); }, 'osk-key fn wide') : null,
+    mode === 'text' ? keyButton('space', () => type(' '), 'osk-key xwide') : null,
     backKey(),
   );
 

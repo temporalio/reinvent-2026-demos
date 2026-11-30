@@ -12,7 +12,10 @@ class TouchKeyboardsTests(unittest.TestCase):
         rows=ast.literal_eval(re.search(r'const ROWS = (\[.*?\]);',source)[1])
         symbols=ast.literal_eval(re.search(r'const EMAIL_SHORTCUTS = (\[.*?\]);',source)[1])
         self.assertEqual(rows,['1234567890','qwertyuiop','asdfghjkl','zxcvbnm'])
-        self.assertTrue({'@','.','+','_','-'}.issubset(symbols))
+        self.assertTrue({'@','+','_','-'}.issubset(symbols))
+        self.assertNotIn('.', symbols)
+        self.assertIn("'Period'", source)
+        self.assertEqual((paths[0].parent/'keyboardPress.ts').read_text(), (paths[1].parent/'keyboardPress.ts').read_text())
     def test_react_keyboards_share_one_layout_and_visual_contract(self):
         primary=(ROOT/'apps/launchpad/src/ship-ui/components/OnScreenKeyboard.tsx').read_text()
         for app in ['flight-simulator','photo-booth']:
