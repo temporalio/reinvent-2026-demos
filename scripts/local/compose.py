@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
@@ -157,6 +158,10 @@ def render(apps, port=15101, bind_address='127.0.0.1', hub_url=DEFAULT_CONTROL_H
             env['CONTROL_DB'] = '/data/control.sqlite3'
             env['CONTROL_MACHINE_CONTROL'] = '1'
             service['volumes'] = ['control-data:/data']
+            if lan_controller:
+                env['CONTROL_USAGE_DIR'] = '/usage'
+                service['group_add'] = [str(os.getgid())]
+                service['volumes'].append(str(Path.home() / 'riv/demo-usage') + ':/usage')
             service['healthcheck'] = {'test': ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz')"], 'interval': '3s', 'timeout': '3s', 'retries': 30}
         if name == 'launchpad':
             service['volumes'] = [str(ROOT / 'tmp/local/runtime-config.json') + ':/usr/share/nginx/html/runtime-config.json:ro']
@@ -187,6 +192,11 @@ def write(apps, port, bind_address='127.0.0.1', hub_url=DEFAULT_CONTROL_HUB_URL,
         apps = []
     target = ROOT / 'tmp/local'
     target.mkdir(parents=True, exist_ok=True)
+    if lan_controller:
+        # Dedicated counts folder; share only with the host user's group.
+        usage = Path.home() / 'riv/demo-usage'
+        usage.mkdir(parents=True, exist_ok=True)
+        usage.chmod(0o770)
     config = render(apps, port, bind_address, hub_url, controller, admin_port)
     (target / 'compose.yaml').write_text(yaml.safe_dump(config, sort_keys=False))
     gateway = gateway_template(lan_controller)

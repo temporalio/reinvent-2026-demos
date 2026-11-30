@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import {queueDemoOpen,flushDemoOpens} from './demoUsage'
 import { createMissionArtwork } from './missionArt'
 import { missionVisible } from './missionCatalog'
 import { DemoStage } from './DemoStage'
@@ -63,6 +64,28 @@ export default function App() {
     else if (selected && !blocked) setAdmitted(selected.id)
   }, [screen, selected, blocked])
   const mayRun = selected && (admitted === selected.id || !blocked)
+  const usageOpen=useRef<string|null>(null)
+  useEffect(()=>{
+    if(screen!=='demo'){usageOpen.current=null;return}
+    if(!mayRun||!selected||usageOpen.current===selected.id||new URLSearchParams(location.search).get('managed')!=='1')return
+    const event={id:crypto.randomUUID().replaceAll('-',''),demo:selected.id,opened_at:new Date().toISOString()}
+    try{queueDemoOpen(localStorage,event);usageOpen.current=selected.id;window.dispatchEvent(new Event('booth:usage-pending'))}catch{console.error('Demo usage could not be saved on this browser.')}
+  },[screen,mayRun,selected?.id])
+  useEffect(()=>{
+    if(new URLSearchParams(location.search).get('managed')!=='1')return
+    let sending=false
+    const abort=new AbortController()
+    async function flush(){
+      if(sending)return;sending=true
+      try{await flushDemoOpens(localStorage,async event=>{
+        const response=await fetch('/station-usage',{method:'POST',headers:{'Content-Type':'application/json','X-Station-Usage':'1'},body:JSON.stringify(event),signal:AbortSignal.any([abort.signal,AbortSignal.timeout(5000)])})
+        return response.ok&&(await response.json()).saved===true
+      })}catch{/* Keep receipts until the local agent can save them. */}finally{sending=false}
+    }
+    const send=()=>void flush();send()
+    const timer=setInterval(send,10000);window.addEventListener('booth:usage-pending',send)
+    return()=>{abort.abort();clearInterval(timer);window.removeEventListener('booth:usage-pending',send)}
+  },[])
   const missions = catalog.filter(d => missionVisible(d,filter,control.effective.demo_hidden))
   const mainArtwork=useMemo(()=>createMissionArtwork(catalog.filter(d=>missionVisible(d,'all',control.effective.demo_hidden)).map(d=>d.id)),[screen,filter,JSON.stringify(control.effective.demo_hidden)])
   const hiddenIds=Object.entries(control.effective.demo_hidden??{}).filter(([,hidden])=>hidden).map(([id])=>id)

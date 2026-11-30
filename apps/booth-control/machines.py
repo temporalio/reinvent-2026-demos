@@ -44,6 +44,8 @@ class Machines:
         if not re.fullmatch('[a-f0-9]{64}', self.key):
             raise ValueError('Invalid machine operator key file')
         self.filename = str(directory / 'machines.sqlite3')
+        from usage import Usage
+        self.usage = Usage(os.environ.get('CONTROL_USAGE_DIR') or directory / 'demo-usage')
         self.lock = threading.RLock()
         self.pairing_sessions = {}
         with closing(sqlite3.connect(self.filename)) as db:
@@ -221,4 +223,8 @@ class Machines:
         command = json.loads(row[0]) if row and row[0] else None
         if command and (command['expires'] < now or command['id'] == status.get('ack')):
             command = None
-        return {'command': command}
+        try:
+            acknowledged = self.usage.record(station, request.get('usage', []), now)
+        except ValueError as error:
+            raise MachineError(422, str(error)) from None
+        return {'command': command, 'usage_ack': acknowledged}
