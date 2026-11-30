@@ -23,3 +23,15 @@ window.boothLaunchDemo = function boothLaunchDemo(demoId) {
   if(/^[1-4]$/.test(station||''))target.searchParams.set('station',station);
   window.location.assign(target.href);
 };
+
+/* The existing header logo is a discreet staff whiteboard shortcut. */
+window.boothOpenWhiteboard = function boothOpenWhiteboard() {
+  if (window.parent !== window) {
+    document.dispatchEvent(new CustomEvent('reinvent:whiteboard'));
+    return;
+  }
+  const target = new URL('/?screen=whiteboard', window.location.origin);
+  const station = new URLSearchParams(window.location.search).get('station');
+  if (/^[1-4]$/.test(station || '')) target.searchParams.set('station', station);
+  window.location.assign(target.href);
+};

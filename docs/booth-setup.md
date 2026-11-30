@@ -170,3 +170,11 @@ To apply the saved wallpaper again, run
 `python3 scripts/setup/install_booth_wallpaper.py` from the checkout. A wallpaper
 error prints a warning and leaves the kiosk running. A headless update saves the
 files; run the helper after connecting the display.
+
+### Staff whiteboard
+
+Tap the Temporal wordmark immediately above **Crash Course** on the screensaver to open Excalidraw. The wordmark keeps its existing image, size and placement. The whiteboard is outside the mission catalog and planet list.
+
+The canvas fills the entire saved demo rectangle, without the lower business or workflow panels. Use **Screensaver**, **Crew**, or a mission button in the footer to leave. The automatic return timer stays paused while the whiteboard is open.
+
+Sketches save in that browser on that Mini and reopen on the next visit. Use the editor menu to clear the canvas or save a file. The editor and fonts ship with the launcher and do not require an internet connection or another service. Pull main and run the normal booth update to install them.

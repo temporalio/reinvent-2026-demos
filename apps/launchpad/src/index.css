@@ -184,3 +184,5 @@ main.station-surface-video { border:0; background:transparent; overflow:hidden; 
 .connection-status[data-online=true] {color:var(--color-turquoise,#14b8b8);}
 .connection-status svg {width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;}
 .machine-controls input {max-width:100%;font-family:monospace;}
+
+.whiteboard-frame { display:block; width:100%; height:100%; flex:1; min-height:0; border:0; }

@@ -81,7 +81,7 @@
     /* Header */
     .header { left: 90px; top: 160px; width: 890px; color: var(--text-primary); }
     .header-row { display: flex; justify-content: space-between; align-items: center; }
-    .header-row .logo { width: 155.19px; height: 30px; }
+    .header-row .logo { width: 155.19px; height: 30px; position: relative; z-index: 1; }
     .header-row .rule { width: 485.375px; height: 40px; }
     .title {
       display: grid; padding-bottom: 20px; margin: 0;
@@ -210,7 +210,7 @@
 
     <header class="header">
       <div class="header-row">
-        <img class="logo" src="art/temporal-logo.svg" alt="Temporal">
+        <img class="logo" id="whiteboard-launch" src="art/temporal-logo.svg" alt="Temporal" role="button" tabindex="0" aria-label="Open whiteboard">
         <img class="rule" src="art/header-rule.svg" alt="">
       </div>
       <h1 class="title">
@@ -648,9 +648,21 @@
       if(selected)window.boothLaunchDemo(selected.deck.id);
     });
 
+    const whiteboardLaunch = document.getElementById("whiteboard-launch");
+    whiteboardLaunch.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      window.boothOpenWhiteboard();
+    });
+    whiteboardLaunch.addEventListener("keydown", event => {
+      if(event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      window.boothOpenWhiteboard();
+    });
+
     // Background taps start Crew; planet cards launch their selected demo.
     addEventListener("pointerdown", e => {
-      if (e.target.closest(".planet, .card-overview")) return;
+      if (e.target.closest(".planet, .card-overview, #whiteboard-launch")) return;
       window.boothExitScreensaver();
     });
 

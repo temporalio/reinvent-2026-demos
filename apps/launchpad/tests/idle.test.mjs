@@ -85,3 +85,8 @@ test('mission picker waits 60 seconds total and a tap resets its complete window
   x.at(114_999);assert.equal(x.expired(),0);x.at(115_000);assert.equal(x.expired(),1);
   for(const screen of ['demo','missions','crew'])assert.equal(idleDelayForScreen(screen)+5000,60_000);
 });
+
+test('staff whiteboard stays open while explaining a sketch',()=>{
+ assert.equal(idleScreensaverEnabled('whiteboard',undefined,false,false),false)
+ assert.equal(idleNavigationTarget('whiteboard',undefined,false,false),null)
+})

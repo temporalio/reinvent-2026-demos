@@ -27,7 +27,7 @@ export default function App() {
   const [mediaPlaying,setMediaPlaying] = useState(false)
   const [configurationOpen,setConfigurationOpen] = useState(false)
   const [admitted,setAdmitted] = useState<string | null>(null)
-  const [screen, setScreen] = useState<'screensaver' | 'crew' | 'missions' | 'demo'>(initialLaunchScreen(window.location.search,!!initialDemo,window.location.hostname))
+  const [screen, setScreen] = useState<'screensaver' | 'crew' | 'missions' | 'demo' | 'whiteboard'>(initialLaunchScreen(window.location.search,!!initialDemo,window.location.hostname))
   const [persona, setPersona] = useState<Persona>('Captain')
   const [filter, setFilter] = useState<'all' | 'aws-ai' | 'holodeck'>('all')
   const [selected, setSelected] = useState<(typeof catalog)[number] | null>(initialDemo)
@@ -106,11 +106,15 @@ export default function App() {
     url.searchParams.delete('demo');url.searchParams.delete('screen')
     window.history.replaceState(null,'',url)
   }
+  function showWhiteboard() {
+    setMediaPlaying(false);setSelected(null);setAdmitted(null);setScreen('whiteboard')
+    const url=new URL(window.location.href);url.pathname='/';url.searchParams.delete('demo');url.searchParams.set('screen','whiteboard');window.history.replaceState(null,'',url)
+  }
   function showMissions() {
     setMediaPlaying(false);setSelected(null);setAdmitted(null);setScreen('missions')
     const url=new URL(window.location.href)
     url.pathname='/'
-    url.searchParams.delete('demo')
+    url.searchParams.delete('demo');url.searchParams.delete('screen')
     window.history.replaceState(null,'',url)
   }
   const idleTarget=idleNavigationTarget(screen,selected?.id,!!mayRun,configurationOpen,filter)
@@ -119,6 +123,7 @@ export default function App() {
   if (screen === 'screensaver') return <iframe className="attract" title="Temporal Crash Course interactive screensaver" src={`/screensaver/index.html?hidden=${encodeURIComponent(hiddenMissions)}`} onLoad={event => {
     syncScreensaverVisibility()
     const doc = event.currentTarget.contentDocument
+    doc?.addEventListener('reinvent:whiteboard', showWhiteboard)
     doc?.addEventListener('screensaver:next', showCrew, { once: true })
     // The embedded template emits an explicit event so planet taps stay interactive.
     doc?.addEventListener('reinvent:exit', showCrew, { once: true })
@@ -135,8 +140,9 @@ export default function App() {
   return <div className={`launchpad${screen === 'crew' ? ' launchpad-crew' : ''}`}>
     <BoothBackground />
     <LogoMarquee side="top" /><LogoMarquee side="bottom" />
-    <header><img src="/assets/brand/temporal-logo.svg" alt="Temporal" />{screen === 'demo' && selected && <h1 className="demo-title">{selected.title}</h1>}</header>
-    <DisplayArea display={control.effective.display} mode={screen === 'demo' ? (selected?.kind==='video'?'video':'demo') : screen === 'crew' ? 'crew' : 'missions'}>
+    <header><img src="/assets/brand/temporal-logo.svg" alt="Temporal" />{screen === 'whiteboard' && <h1 className="demo-title">Whiteboard</h1>}{screen === 'demo' && selected && <h1 className="demo-title">{selected.title}</h1>}</header>
+    <DisplayArea display={control.effective.display} mode={screen === 'whiteboard' ? 'demo' : screen === 'demo' ? (selected?.kind==='video'?'video':'demo') : screen === 'crew' ? 'crew' : 'missions'}>
+      {screen === 'whiteboard' && <iframe className="whiteboard-frame native-stage" title="Excalidraw whiteboard" src="/booth/whiteboard.html" />}
       {screen === 'crew' && <><p className="eyebrow">SECTOR 01 / CHOOSE YOUR CREW</p><h1>CREW</h1><CrewPicker onPersona={name => {setPersona(name);setFilter('all');setScreen('missions')}} onWizard={() => {setFilter('aws-ai');setScreen('missions')}} onHolodeck={() => {setFilter('holodeck');setScreen('missions')}} /></>}
       {screen === 'missions' && <><p className="eyebrow">SECTOR 02 / {filter === 'all' ? persona : filter === 'holodeck' ? 'HOLODECK' : 'SPACE WIZARD'}</p><h1>MISSION</h1><div className={`missions${filter==='holodeck'?' missions-holodeck':filter==='aws-ai'?' missions-aws-ai':' missions-main'}`} style={{'--mission-rows':Math.ceil(missions.length/2),'--mission-wide-columns':Math.min(4,missions.length),'--mission-wide-rows':Math.ceil(missions.length/4)} as CSSProperties}>{missions.map(d => {
         const metadata=missionMetadata[d.id]
