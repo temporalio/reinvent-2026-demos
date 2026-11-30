@@ -38,7 +38,7 @@ interface Started { session_id: string; workflow_id: string; spooled: boolean; p
 function workflowRef(id: string, url: string | null | undefined): HTMLElement {
   if(url){const target=new URL(url,location.origin);if(target.pathname.startsWith('/_temporal/'))url=target.pathname+target.search+target.hash;}
   const label = h('b', {}, id);
-  return url ? h('a', { href: url, onclick: (event: Event) => {
+  return url ? h('a', { 'data-booth-workflow':'true', href: url, onclick: (event: Event) => {
     if (window.parent !== window) {
       event.preventDefault();
       window.parent.postMessage({type:'booth:workflow', url, activate:true}, location.origin);

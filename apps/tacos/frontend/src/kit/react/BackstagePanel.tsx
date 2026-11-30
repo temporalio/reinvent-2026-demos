@@ -115,7 +115,7 @@ export function BackstagePanel({
               control doesn't appear and disappear mid-demo. */}
           <a
             className="button secondary green small"
-            href={executionUrl || undefined}
+            data-booth-workflow="true" href={executionUrl || undefined}
             aria-disabled={executionUrl ? undefined : true}
             target={executionUrl ? "_blank" : undefined}
             rel="noopener"

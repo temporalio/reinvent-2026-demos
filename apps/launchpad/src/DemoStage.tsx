@@ -10,7 +10,7 @@ import { readMoneyExecution, type MoneyExecution } from './moneyExecution'
 import { ExecutionProgress } from './ExecutionProgress'
 import { readTacoExecution, displayedTacoPhase, type TacoExecution, type PhaseSelection } from './tacoExecution'
 import { ArchitecturePanel } from './ArchitecturePanel'
-import { workflowTarget } from './workflowNavigation'
+import { guardWorkflowLinks, workflowTarget } from './workflowNavigation'
 import { preferDarkTemporalUi, showInTemporalFrame, styleTemporalFrame } from './temporalFrame'
 
 const videoChapters = [
@@ -31,9 +31,11 @@ const tabs: { id: Tab; label: string }[] = [
 
 
 export function DemoStage({ demo, persona, temporalUi, temporalZoom=100, stationId, notice, onPlaybackChange }: {demo:(typeof catalog)[number];persona:string;temporalUi:string|null;temporalZoom?:number;stationId?:string;notice?:string;onPlaybackChange?:(playing:boolean)=>void}) {
+  const [inspectWorkflow,setInspectWorkflow]=useState(false)
   const [photoResult,setPhotoResult]=useState(false)
   const [flightResult,setFlightResult]=useState(false)
-  const holodeck = (demo.id==='flight-simulator' && !flightResult) || (demo.id==='photo-booth' && !photoResult)
+  const liveHolodeck = (demo.id==='flight-simulator' && !flightResult) || (demo.id==='photo-booth' && !photoResult)
+  const holodeck = liveHolodeck && !inspectWorkflow
   useEffect(()=>{
     function stage(event:MessageEvent){
       if(demo.id==='flight-simulator' && event.origin===location.origin && event.source===appFrame.current?.contentWindow && event.data?.type==='booth:flightsim-stage' && typeof event.data.result==='boolean')setFlightResult(event.data.result)
@@ -41,7 +43,6 @@ export function DemoStage({ demo, persona, temporalUi, temporalZoom=100, station
     }
     window.addEventListener('message',stage);return()=>window.removeEventListener('message',stage)
   },[demo.id])
-  const [workflowOverlay,setWorkflowOverlay]=useState<string|null>(null)
   const initialTab: Tab = persona.toLowerCase() === 'mech' ? 'code' : persona.toLowerCase() === 'envoy' ? 'architecture' : 'business'
   const [tab,setTab] = useState<Tab>(initialTab)
   const videoPlayer = useRef<HTMLVideoElement>(null)
@@ -97,19 +98,14 @@ export function DemoStage({ demo, persona, temporalUi, temporalZoom=100, station
       if(!url)return
       const activate=event.data.activate===true
       setWorkflowUrl(url)
-      if(holodeck && demo.id!=='photo-booth') {
-        // Live flight has no lower panel yet. Preserve the running game
-        // beneath a bounded workflow view when staff inspect it.
-        if(activate)setWorkflowOverlay(url)
-        return
-      }
+      if(activate && liveHolodeck)setInspectWorkflow(true)
       // A repeated background announcement must not pull the panel away from where the visitor browsed.
       if(temporalFrame.current && (activate || url!==lastWorkflow.current))showInTemporalFrame(temporalFrame.current,url,{resetScroll:activate})
       lastWorkflow.current=url
       if(activate) {setTab('temporal'); buttons.current[3]?.focus()}
     }
     window.addEventListener('message',focusWorkflow); return ()=>window.removeEventListener('message',focusWorkflow)
-  },[temporalUi,holodeck,demo.id])
+  },[temporalUi,liveHolodeck,demo.id])
   const [moneyRun,setMoneyRun]=useState<MoneyExecution|null>(null)
   useEffect(()=>{
     if(demo.id!=='money-transfer')return
@@ -136,6 +132,19 @@ export function DemoStage({ demo, persona, temporalUi, temporalZoom=100, station
   const id = useId()
   const buttons = useRef<(HTMLButtonElement|null)[]>([])
   const story = stories[demo.id]
+  const removeWorkflowGuard=useRef<()=>void>(()=>{})
+  useEffect(()=>()=>removeWorkflowGuard.current(),[])
+  function guardApp(){
+    removeWorkflowGuard.current()
+    if(!appFrame.current)return
+    removeWorkflowGuard.current=guardWorkflowLinks(appFrame.current,temporalUi,location.origin,url=>{
+      if(url){setWorkflowUrl(url);if(temporalFrame.current)showInTemporalFrame(temporalFrame.current,url,{resetScroll:true});lastWorkflow.current=url}
+      if(liveHolodeck)setInspectWorkflow(true)
+      setTab('temporal')
+    })
+  }
+  useEffect(()=>{guardApp();return()=>removeWorkflowGuard.current()},[temporalUi,liveHolodeck,demo.id])
+
   function navigate(event:KeyboardEvent<HTMLDivElement>) {
     const current=tabs.findIndex(t=>t.id===tab)
     const index = event.key==='ArrowRight' ? (current+1)%4 : event.key==='ArrowLeft' ? (current+3)%4 : event.key==='Home' ? 0 : event.key==='End' ? 3 : -1
@@ -158,15 +167,11 @@ export function DemoStage({ demo, persona, temporalUi, temporalZoom=100, station
     </ul>
   </section>
   return <div className={`demo-stage${holodeck?' demo-stage-holodeck':''}`}>
-    <section className="stage-application" aria-label="Live demo interaction and controls" inert={!!workflowOverlay} aria-hidden={workflowOverlay?true:undefined}>
-      <div className="app-viewport"><iframe ref={appFrame} title={`${demo.title}: live interaction and controls`} src={`${demo.path}?persona=${persona.toLowerCase()}&booth=1&sharedStage=1${stationId?`&station=${encodeURIComponent(stationId)}`:""}`} allow="camera; fullscreen" /></div>
+    <section className="stage-application" aria-label="Live demo interaction and controls">
+      <div className="app-viewport"><iframe ref={appFrame} onLoad={guardApp} title={`${demo.title}: live interaction and controls`} src={`${demo.path}?persona=${persona.toLowerCase()}&booth=1&sharedStage=1${stationId?`&station=${encodeURIComponent(stationId)}`:""}`} allow="camera; fullscreen" /></div>
     </section>
-    {holodeck && workflowOverlay && <section className="holodeck-workflow" aria-label={`${demo.title} workflow`}>
-      <header><button autoFocus onClick={()=>setWorkflowOverlay(null)}>← Back to {demo.id==='photo-booth'?'Photo Booth':demo.id==='agentcore-research'?'AgentCore Starship Engineer':'Flight Simulator'}</button><span>Temporal workflow</span></header>
-      <iframe title={`${demo.title}: Temporal workflow history`} src={workflowOverlay} onLoad={event=>styleTemporalFrame(event.currentTarget)} />
-    </section>}
     {!holodeck && <section className="stage-information" aria-label="Under the hood">
-      <div className="stage-heading"><span>UNDER THE HOOD</span><span>{persona.toUpperCase()}</span></div>
+      <div className="stage-heading"><span>UNDER THE HOOD</span><span>{persona.toUpperCase()}</span>{inspectWorkflow && liveHolodeck && <button type="button" onClick={()=>setInspectWorkflow(false)}>Return to full demo</button>}</div>
       <div role="tablist" aria-label="Demo information" className="stage-tabs" onKeyDown={navigate}>{tabs.map((t,index)=><button key={t.id} ref={element=>{buttons.current[index]=element}} id={`${id}-${t.id}`} role="tab" aria-selected={tab===t.id} aria-controls={`${id}-panel-${t.id}`} tabIndex={tab===t.id?0:-1} onClick={()=>setTab(t.id)}>{t.label}</button>)}</div>
       {demo.id==='tacos' && (tab==='architecture' || tab==='code') && <ExecutionProgress run={tacoRun} phase={phase} following={following} onSelect={phase=>setPhaseSelection({orderId:tacoRun?.orderId || null,phase})} onFollow={()=>setPhaseSelection(null)} />}
       {tabs.map(t=><div key={t.id} id={`${id}-panel-${t.id}`} role="tabpanel" aria-labelledby={`${id}-${t.id}`} tabIndex={0} hidden={tab!==t.id} className="stage-tab-content">

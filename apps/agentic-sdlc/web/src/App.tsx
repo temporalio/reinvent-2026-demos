@@ -100,9 +100,9 @@ export function App() {
           <span className="heading">Agentic SDLC</span>
         </div>
         <nav className="segmented acts" aria-label="Story">
-          {ACTS.map((a, i) => (
+          {ACTS.map((a) => (
             <button key={a.key} aria-current={act === a.key || undefined} onClick={() => setAct(a.key)}>
-              <span className="mono muted">{i + 1}</span> {a.label}
+              {a.label}
             </button>
           ))}
         </nav>
@@ -129,7 +129,7 @@ export function App() {
             <div className="empty-stage">
               <h1 className="display">The agents work on GitHub. This is the view from inside.</h1>
               <p className="lede">
-                Agents answer on <span className="mono">{config.repo}</span>, and every step they take shows up here.
+                Agents answer on a prepared GitHub repo, and every step they take shows up here.
               </p>
               <button className="button primary ultraviolet" disabled={preview !== false} onClick={() => setDialog(true)}>Start a scenario</button>
             </div>

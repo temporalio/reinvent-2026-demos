@@ -805,7 +805,8 @@
     if (!currentWorkflowUrl) { el.textContent = label; return; }
     const link = document.createElement('a');
     link.href = currentWorkflowUrl;
-    link.target = '_blank';
+    link.setAttribute('data-booth-workflow','true');
+    if(parent===window)link.target = '_blank';
     link.rel = 'noopener';
     link.textContent = `${label} ↗`;
     el.replaceChildren(link);
