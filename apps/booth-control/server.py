@@ -451,7 +451,8 @@ class ControlServer(ThreadingHTTPServer):
         self.machines = None
         if os.environ.get('CONTROL_MACHINE_CONTROL') == '1' and isinstance(store, Store):
             from machines import Machines
-            self.machines = Machines(Path(store.filename).parent)
+            from revisions import MainRevision
+            self.machines = Machines(Path(store.filename).parent, revisions=MainRevision())
         super().__init__(address, Handler)
 
 

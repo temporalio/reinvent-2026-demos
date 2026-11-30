@@ -29,7 +29,10 @@ import (
 	"time"
 )
 
-const version = "10"
+const version = "12"
+
+// Set at build time, after the local stack has built successfully.
+var installedRevision string
 
 type Config struct {
 	PhotoArchive string `json:"photo_archive,omitempty"`
@@ -45,18 +48,19 @@ type Config struct {
 	Listen       string `json:"listen"`
 }
 type Status struct {
-	Mode           string `json:"mode"`
-	Preference     string `json:"preference"`
-	Ack            string `json:"ack"`
-	Error          string `json:"error"`
-	Version        string `json:"version"`
-	UpdateState    string `json:"update_state"`
-	UpdateMessage  string `json:"update_message"`
-	UpdateRevision string `json:"update_revision"`
-	UpdateID       string `json:"update_id"`
-	Browser        bool   `json:"browser_running"`
-	Internet       bool   `json:"internet"`
-	LocalReady     bool   `json:"local_ready"`
+	InstalledRevision string `json:"installed_revision"`
+	Mode              string `json:"mode"`
+	Preference        string `json:"preference"`
+	Ack               string `json:"ack"`
+	Error             string `json:"error"`
+	Version           string `json:"version"`
+	UpdateState       string `json:"update_state"`
+	UpdateMessage     string `json:"update_message"`
+	UpdateRevision    string `json:"update_revision"`
+	UpdateID          string `json:"update_id"`
+	Browser           bool   `json:"browser_running"`
+	Internet          bool   `json:"internet"`
+	LocalReady        bool   `json:"local_ready"`
 }
 type diskState struct {
 	Preference string `json:"preference"`
@@ -136,6 +140,7 @@ func validate(c Config) error {
 func (a *Agent) snapshot() Status {
 	a.mu.RLock()
 	status := a.status
+	status.InstalledRevision = installedRevision
 	a.mu.RUnlock()
 	raw, err := os.ReadFile(filepath.Join(a.cfg.Support, "update-status.json"))
 	if err == nil && len(raw) <= 4096 {

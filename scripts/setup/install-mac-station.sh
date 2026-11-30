@@ -64,7 +64,9 @@ if "$booth_dry";then exit 0;fi
 [[ -x '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' ]]||{ echo 'Install Google Chrome first.' >&2;exit 2; }
 booth_arch="$(uname -m)";[[ "$booth_arch" != x86_64 ]]||booth_arch=amd64
 [[ "$booth_arch" != aarch64 ]]||booth_arch=arm64
-"$booth_docker" build -f "$booth_root/scripts/station-agent/Dockerfile" --build-arg "TARGETARCH=$booth_arch" -t reinvent-station-agent "$booth_root/scripts/station-agent"
+booth_revision="$(git -C "$booth_root" rev-parse --verify HEAD)"
+[[ "$booth_revision" =~ ^[a-f0-9]{40}$ ]]||{ echo 'Cannot identify installed source revision.' >&2;exit 2; }
+"$booth_docker" build --build-arg "SOURCE_REVISION=$booth_revision" -f "$booth_root/scripts/station-agent/Dockerfile" --build-arg "TARGETARCH=$booth_arch" -t reinvent-station-agent "$booth_root/scripts/station-agent"
 booth_container="$("$booth_docker" create reinvent-station-agent /station-agent)"
 trap '"$booth_docker" rm "$booth_container" >/dev/null 2>&1 || true' EXIT
 "$booth_docker" cp "$booth_container:/station-agent" "$booth_support/station-agent.pending"
