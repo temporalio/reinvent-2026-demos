@@ -190,3 +190,19 @@ func TestHostedFlightSurvivesDisconnectedController(t *testing.T) {
 		t.Fatal("leaderboard depended on controller")
 	}
 }
+
+func TestInstalledRevisionDoesNotFollowFailedOrPendingUpdate(t *testing.T) {
+	previous := installedRevision
+	installedRevision = strings.Repeat("a", 40)
+	defer func() { installedRevision = previous }()
+	support := t.TempDir()
+	a := &Agent{cfg: Config{Support: support}}
+	for _, state := range []string{"failed", "complete"} {
+		if err := atomicJSON(filepath.Join(support, "update-status.json"), map[string]string{"update_state": state, "update_revision": strings.Repeat("b", 40)}); err != nil {
+			t.Fatal(err)
+		}
+		if got := a.snapshot(); got.InstalledRevision != strings.Repeat("a", 40) || got.UpdateRevision != strings.Repeat("b", 40) {
+			t.Fatalf("update progress changed installed revision: %+v", got)
+		}
+	}
+}

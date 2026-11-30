@@ -29,7 +29,8 @@ def signature(key, verb, path, at, nonce, payload):
 
 
 class Machines:
-    def __init__(self, directory):
+    def __init__(self, directory, revisions=None):
+        self.revisions = revisions
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
         key_path = directory / 'machine-operator.key'
@@ -95,6 +96,8 @@ class Machines:
             else:
                 result = self.poll(db, who, request, now)
             db.commit()
+        if who == 'operator' and 'stations' in result and self.revisions is not None:
+            result['main_revision'] = self.revisions.snapshot()
         content = json.dumps(result, separators=(',', ':'), allow_nan=False)
         at = int(now)
         return {'time': at, 'nonce': nonce, 'payload': content,
@@ -211,10 +214,12 @@ class Machines:
     def poll(self, db, station, request, now):
         # Keep a small, typed status record. Never persist arbitrary host details.
         status = {}
-        for key in ('mode', 'preference', 'ack', 'error', 'version', 'update_state', 'update_message', 'update_revision', 'update_id'):
+        for key in ('mode', 'preference', 'ack', 'error', 'version', 'update_state', 'update_message', 'update_revision', 'update_id', 'installed_revision'):
             value = request.get(key)
             if isinstance(value, str):
                 status[key] = value[:240]
+        if not re.fullmatch('[a-f0-9]{40}', status.get('installed_revision', '')):
+            status.pop('installed_revision', None)
         for key in ('browser_running', 'internet', 'local_ready'):
             if type(request.get(key)) is bool:
                 status[key] = request[key]
