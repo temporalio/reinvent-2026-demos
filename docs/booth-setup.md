@@ -177,4 +177,4 @@ Tap the Temporal wordmark immediately above **Crash Course** on the screensaver 
 
 The canvas fills the entire saved demo rectangle, without the lower business or workflow panels. Use **Screensaver**, **Crew**, or a mission button in the footer to leave. The automatic return timer stays paused while the whiteboard is open.
 
-Sketches save in that browser on that Mini and reopen on the next visit. Use the editor menu to clear the canvas or save a file. The editor and fonts ship with the launcher and do not require an internet connection or another service. Pull main and run the normal booth update to install them.
+Sketches save in that browser on that Mini and reopen on the next visit. The pen tool starts selected and stays selected between strokes. Finger drawing also works. Use the editor menu to clear the canvas. File import, save, export and image insertion controls are disabled. The editor and fonts ship with the launcher and do not require an internet connection or another service. Pull main and run the normal booth update to install them.
