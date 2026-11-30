@@ -49,6 +49,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - run: docker build --target test -t oncall-api-tests apps/agentcore-research/api
       - run: docker run --rm oncall-api-tests
+      - run: docker run --rm --network none -v "$PWD:/repo:ro" -w /repo node:22-slim node --test tests/agentcore-temporal-panel.test.mjs
       - run: docker build --target test -t oncall-agent-tests apps/agentcore-research/agent
       - run: docker run --rm oncall-agent-tests
 
