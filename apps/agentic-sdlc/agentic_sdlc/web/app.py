@@ -43,7 +43,7 @@ from temporalio.service import RPCError, RPCStatusCode
 
 from agentic_sdlc import config, faults, versions
 from agentic_sdlc.activities.github import ScenarioInput, ScenarioStarted
-from agentic_sdlc.agents.registry import allowlist
+from agentic_sdlc.agents.registry import allowlist, available_role_models
 from agentic_sdlc.models import RunState
 from agentic_sdlc.pipeline.environments import EnvState, TrafficBatch
 from agentic_sdlc.slots import Slot, SlotState
@@ -218,7 +218,7 @@ async def get_config(ctx: Ctx = Depends(context)):
         "preview": os.environ.get("LOCAL_PREVIEW") == "1",
         "preview_notice": "Presentation preview only. GitHub actions and model inference are disabled." if os.environ.get("LOCAL_PREVIEW") == "1" else None,
         "models": allowlist(require_keys=False),
-        "settings": (await _settings_for(lease.queue) if lease else webhooks.RunSettings()).model_dump(),
+        "settings": (await _settings_for(lease.queue) if lease else _available_settings(webhooks.RunSettings())).model_dump(),
         "issues": ISSUES,
         "budget_usd": config.DEFAULT_BUDGET_USD,
         "temporal_ui": f"{config.temporal_ui_url(namespace)}",
@@ -482,9 +482,13 @@ async def github_webhook(request: Request):
     return {"done": done}
 
 
+def _available_settings(settings: webhooks.RunSettings) -> webhooks.RunSettings:
+    return settings.model_copy(update={"models": available_role_models(settings.models)})
+
+
 async def _settings_for(task_queue: str) -> webhooks.RunSettings:
     raw = await state.redis.get(SETTINGS_KEY.format(task_queue))
-    return webhooks.RunSettings.model_validate_json(raw) if raw else webhooks.RunSettings()
+    return _available_settings(webhooks.RunSettings.model_validate_json(raw) if raw else webhooks.RunSettings())
 
 
 # -- Demo machinery ------------------------------------------------------------------------------
