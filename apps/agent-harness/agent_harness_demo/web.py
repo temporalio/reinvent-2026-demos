@@ -99,12 +99,17 @@ KEEPALIVE = b": keepalive\n\n"
 
 DEMO_UI_DIST = Path(__file__).parent / "ui_dist"
 # Added to the console's page so each view can open the same session in the other.
-CONSOLE_BACK_LINK = """<a id="demo-view-link" href="../" style="position:fixed;right:150px;top:12px;z-index:9999;
+CONSOLE_BACK_LINK = """<button id="demo-view-link" type="button" style="position:fixed;right:150px;top:12px;z-index:9999;
 padding:6px 10px;font:500 12px/1 'Noto Sans Mono',ui-monospace,monospace;color:#f8fafc;
-background:#141414;border:1px solid #6169ed;text-decoration:none">&larr; Demo view</a>
-<script>document.getElementById("demo-view-link").addEventListener("click", (event) => {
-  const s = new URLSearchParams(location.search).get("s");
-  event.currentTarget.href = "../" + (s ? "?s=" + encodeURIComponent(s) : ""); });</script>
+background:#141414;border:1px solid #6169ed">&larr; Trip view</button>
+<script>document.getElementById("demo-view-link").addEventListener("click", () => {
+  const target = new URL("../", location.href);
+  const current = new URL(location.href).searchParams;
+  for (const key of ["s", "booth", "sharedStage", "station", "persona"]) {
+    const value = current.get(key); if (value) target.searchParams.set(key, value);
+  }
+  location.assign(target.href);
+});</script>
 """
 
 
