@@ -155,6 +155,11 @@ async def update_settings(new_settings: Settings, session: CurrentSession):
 
 @app.post("/api/transfers")
 async def create_transfer(request: TransferRequest, session: CurrentSession):
+    source = next((account for account in config.ACCOUNTS if account.id == request.from_account), None)
+    if source is None:
+        raise HTTPException(status_code=422, detail="Select a valid source account.")
+    if request.amount > source.balance:
+        raise HTTPException(status_code=422, detail="Insufficient funds in the source account.")
     transfer_id = uuid4().hex[:8]
     scenario = session.settings.scenario
     workflow_type = SCENARIO_TO_WORKFLOW_TYPE[scenario]
