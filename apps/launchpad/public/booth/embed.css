@@ -390,6 +390,9 @@ html[data-shared-stage=true][data-demo=agentic-sdlc] .failure-options summary {c
 html[data-shared-stage=true][data-demo=agentic-sdlc] .failure-options summary::before {content:'＋';margin-right:.5rem;}
 html[data-shared-stage=true][data-demo=agentic-sdlc] .failure-options[open] summary::before {content:'−';}
 html[data-shared-stage=true][data-demo=agentic-sdlc] :is(.button,button,select) {font-size:.9rem;min-height:48px;border-radius:0;box-shadow:none;}
+/* Inline links and GitHub chips are buttons too (no URL bubble on touch); keep their own size. */
+html[data-shared-stage=true][data-demo=agentic-sdlc] button.text-link {font-size:inherit;min-height:0;}
+html[data-shared-stage=true][data-demo=agentic-sdlc] button.gh-chip {font-size:.72rem;min-height:0;}
 html[data-shared-stage=true][data-demo=agentic-sdlc] .button.primary {background:var(--brand-highlight);border:1px solid var(--brand-highlight);color:var(--surface-page);}
 html[data-shared-stage=true][data-demo=agentic-sdlc] .button.secondary {background:var(--surface-page);border:1px solid var(--border-default);color:var(--text-primary);}
 html[data-shared-stage=true][data-demo=agentic-sdlc] .button::before,html[data-shared-stage=true][data-demo=agentic-sdlc] .button::after {display:none;}

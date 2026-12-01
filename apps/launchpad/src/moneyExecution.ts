@@ -22,7 +22,8 @@ export function activeCodeLines(code:string,step:string|null|undefined):number[]
  if(!step)return []
  const calls:Record<string,string>={validate:'AccountTransferActivities.validate',withdraw:'AccountTransferActivities.withdraw',approval_wait:'workflow.wait_condition',deposit:'AccountTransferActivities.deposit',undo_withdraw:'AccountTransferActivities.undoWithdraw',send_notification_success:'AccountTransferActivities.sendNotification',send_notification_failure:'AccountTransferActivities.sendNotification',validate_order:'validate_order_activity',validate_store:'validate_store_activity',authorize_payment:'authorize_payment_activity',clear_cart:'clear_cart_activity',submit_to_store:'submit_to_store_activity',order_ready:'workflow.wait_condition',capture_payment:'capture_payment_activity',release_payment_hold:'release_payment_hold_activity',notify_customer_success:'notify_customer_activity',notify_customer_failure:'notify_customer_activity'}
  const marker=calls[step];if(!marker)return []
- const lines=code.split('\n'),index=lines.findIndex(line=>line.includes(marker))
+ // Success and failure notifications call the same Activity; the failure path comes last.
+ const lines=code.split('\n'),index=step.endsWith('_failure')?lines.findLastIndex(line=>line.includes(marker)):lines.findIndex(line=>line.includes(marker))
  if(index<0)return []
  if(marker==='workflow.wait_condition')return [index,Math.min(index+1,lines.length-1)]
  return index>0 && lines[index-1].includes('execute_activity')?[index-1,index]:[index]

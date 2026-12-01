@@ -185,11 +185,12 @@ function App() {
   return (
     <>
       <header className="topbar app-header">
-        <a href="/" className="brand" aria-label="Money transfer demo home">
+        {/* Buttons, not links, so a kiosk shows no URL under a finger; the booth routes data-booth-href. */}
+        <button type="button" data-booth-href="/" onClick={() => window.location.assign('/')} className="brand" aria-label="Money transfer demo home">
           <img src="/banking/static/temporal-logo.svg" alt="Temporal" width="129" height="33" />
           <span className="brand-divider" />
           <p className="eyebrow">Money transfer</p>
-        </a>
+        </button>
         <nav className="segmented" aria-label="Views">
           <button
             type="button"
@@ -216,11 +217,11 @@ function App() {
           >
             Scenario: {scenarioLabel}
           </button>
-          <a
-            data-booth-workflow="true" href={temporalUi?.namespace_url || undefined}
-            target="_blank"
-            rel="noreferrer"
-            aria-disabled={temporalUi?.namespace_url ? undefined : true}
+          <button
+            type="button"
+            data-booth-workflow="true" data-booth-href={temporalUi?.namespace_url || undefined}
+            onClick={() => temporalUi?.namespace_url && window.open(temporalUi.namespace_url, '_blank', 'noreferrer')}
+            disabled={!temporalUi?.namespace_url}
             className="button small secondary green booth-temporal-summary"
             title={
               temporalUi
@@ -229,7 +230,7 @@ function App() {
             }
           >
             Temporal UI &#8599;
-          </a>
+          </button>
         </div>
       </header>
 
