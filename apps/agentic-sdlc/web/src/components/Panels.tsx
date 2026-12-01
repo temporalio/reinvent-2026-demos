@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { shortSha, type Environments, type RunView } from "../api";
+import { LinkButton } from "./LinkButton";
 
 type Env = "prod" | "staging" | "canary";
 
@@ -22,7 +23,7 @@ export function StorefrontPanel({ view, initial = "prod", large = false }: { vie
           ))}
         </div>
         <span className="mono muted">{sha ? shortSha(sha) : env === "prod" ? "baseline" : "nothing deployed"}</span>
-        <a className="mono" href={`${view.apps}/${env}/`} target="_blank" rel="noreferrer">Open</a>
+        <LinkButton className="text-link mono" href={`${view.apps}/${env}/`}>Open</LinkButton>
       </div>
       {env === "canary" && e.canary_sha && <CanaryStats env={e} faulty={faulty} />}
       <iframe key={`${env}-${sha}`} title={`${env} storefront`} src={`${view.apps}/${env}/`} className="storefront-frame" />
@@ -45,10 +46,10 @@ export function GitHubPanel({ view, repo }: { view: RunView; repo: string }) {
   return (
     <div className="github">
       <div className="gh-links">
-        {run.issue_url ? <a href={run.issue_url} target="_blank" rel="noreferrer">Issue #{run.issue_url.split("/").pop()}</a> : <span className="muted">Issue not opened yet</span>}
-        {run.pr_url && <a href={run.pr_url} target="_blank" rel="noreferrer">Pull request #{run.pr_url.split("/").pop()}</a>}
-        {run.revert_pr_url && <a href={run.revert_pr_url} target="_blank" rel="noreferrer">Revert PR #{run.revert_pr_url.split("/").pop()}</a>}
-        <a href={`https://github.com/${repo}/branches/all?query=${encodeURIComponent(run.run_id)}`} target="_blank" rel="noreferrer">Agent branches</a>
+        {run.issue_url ? <LinkButton className="text-link" href={run.issue_url}>Issue #{run.issue_url.split("/").pop()}</LinkButton> : <span className="muted">Issue not opened yet</span>}
+        {run.pr_url && <LinkButton className="text-link" href={run.pr_url}>Pull request #{run.pr_url.split("/").pop()}</LinkButton>}
+        {run.revert_pr_url && <LinkButton className="text-link" href={run.revert_pr_url}>Revert PR #{run.revert_pr_url.split("/").pop()}</LinkButton>}
+        <LinkButton className="text-link" href={`https://github.com/${repo}/branches/all?query=${encodeURIComponent(run.run_id)}`}>Agent branches</LinkButton>
       </div>
       {run.plan && (
         <section>

@@ -3,13 +3,13 @@ import catalog from './catalog.json'
 import {DemoStage} from './DemoStage'
 import {DisplayArea} from './DisplayArea'
 import {LogoMarquee} from './LogoMarquee'
-import type {DisplaySettings} from './stationControl'
+import type {DisplaySettings,NavigationPosition} from './stationControl'
 
 type PreviewRuntime={temporalUi:string|null;unavailable:boolean;notice?:string}
 const tacos=catalog.find(demo=>demo.id==='tacos')!
 
 /** A local rendering of the unsaved draft. This view never sends control API writes. */
-export function StationPreview({display,label,onBack}:{display:DisplaySettings;label:string;onBack:()=>void}) {
+export function StationPreview({display,label,onBack,navigationPosition='bottom'}:{navigationPosition?:NavigationPosition;display:DisplaySettings;label:string;onBack:()=>void}) {
   const [runtime,setRuntime]=useState<PreviewRuntime|null>(null)
   const [attract,setAttract]=useState(false)
   const [failed,setFailed]=useState(false)
@@ -28,15 +28,16 @@ export function StationPreview({display,label,onBack}:{display:DisplaySettings;l
     return ()=>controller.abort()
   },[])
   const navigation=<footer className="preview-footer"><span className="preview-caption">{label} · unsaved position preview</span><div className="preview-footer-actions"><button type="button" aria-label="Back to station controls" title="Back to station controls" onClick={onBack}>←</button><button type="button" onClick={()=>setAttract(true)}>Screensaver</button><button type="button" className="ziggy-settings" aria-label="Return to station controls" onClick={onBack}><img src="/assets/brand/ziggy-face.png" alt="" /></button></div></footer>
-  if(attract)return <div className="station-preview station-preview-attract"><iframe className="attract" title="Screensaver staff preview" src="/screensaver/index.html" onLoad={event=>{
+  if(attract)return <div data-navigation-position={navigationPosition} className="station-preview station-preview-attract"><iframe className="attract" title="Screensaver staff preview" src="/screensaver/index.html" onLoad={event=>{
     event.currentTarget.contentDocument?.addEventListener('reinvent:exit',onBack,{once:true})
   }} />{navigation}</div>
-  return <div className="launchpad station-preview" aria-label={`${label} position preview`}>
+  return <div data-navigation-position={navigationPosition} className="launchpad station-preview" aria-label={`${label} position preview`}>
     <LogoMarquee side="top"/><LogoMarquee side="bottom"/>
     <header><img src="/assets/brand/temporal-logo.svg" alt="Temporal"/><h1 className="demo-title">{tacos.title}</h1></header>
+    {navigationPosition==='top'&&navigation}
     <DisplayArea display={display} mode="demo">
       {failed?<p className="preview-unavailable" role="alert">Runtime settings could not be loaded. Return to controls and try the preview again.</p>:!runtime?<p className="preview-unavailable" role="status">Loading Tacos preview…</p>:runtime.unavailable?<p className="preview-unavailable" role="status">Tacos is not running in this environment. Start the demo before previewing its position.</p>:<DemoStage demo={tacos} persona="Captain" temporalUi={runtime.temporalUi} temporalZoom={display.temporal_ui_zoom} notice={runtime.notice}/>}
     </DisplayArea>
-    {navigation}
+    {navigationPosition!=='top'&&navigation}
   </div>
 }

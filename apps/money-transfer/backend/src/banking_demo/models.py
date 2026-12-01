@@ -55,7 +55,7 @@ class Account(BaseModel):
 class TransferRequest(BaseModel):
     from_account: str
     to_account: str
-    amount: float
+    amount: float = Field(gt=0, allow_inf_nan=False)
 
 
 class Transfer(BaseModel):

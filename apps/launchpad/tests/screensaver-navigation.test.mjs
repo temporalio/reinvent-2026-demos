@@ -9,7 +9,7 @@ function navigation(embedded,search='') {
   const window={location:{origin:'http://booth.local',search,assign:url=>destinations.push(url)}}
   window.parent=embedded?{}:window
   runInNewContext(source,{window,document:{dispatchEvent:event=>{events.push(event.type);details.push(event.detail)}},CustomEvent:class {constructor(type,options={}){this.type=type;this.detail=options.detail}},URL,URLSearchParams})
-  return {exit:window.boothExitScreensaver,launch:window.boothLaunchDemo,whiteboard:window.boothOpenWhiteboard,events,details,destinations}
+  return {exit:window.boothExitScreensaver,launch:window.boothLaunchDemo,events,details,destinations}
 }
 test('embedded background exits emit crew event without replacing the parent',()=>{
   const instance=navigation(true,'?demo=tacos&station=3')
@@ -49,10 +49,7 @@ test('localhost and hosted stations start on the screensaver and retain direct l
   }
 })
 
-test('hidden whiteboard emits its own event and retains station on standalone entry',()=>{
- const embedded=navigation(true);embedded.whiteboard()
- assert.deepEqual(embedded.events,['reinvent:whiteboard']);assert.deepEqual(embedded.destinations,[])
- const standalone=navigation(false,'?station=4');standalone.whiteboard()
- const url=new URL(standalone.destinations[0]);assert.equal(url.searchParams.get('screen'),'whiteboard');assert.equal(url.searchParams.get('station'),'4')
+test('whiteboard remains directly addressable without a hidden screensaver shortcut',()=>{
  assert.equal(initialLaunchScreen('?screen=whiteboard',false),'whiteboard')
+ assert.equal(navigation(true).whiteboard,undefined)
 })

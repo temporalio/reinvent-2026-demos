@@ -5,12 +5,14 @@ import vm from 'node:vm'
 const source=fs.readFileSync(new URL('../public/booth/embed.js',import.meta.url),'utf8')
 const origin='https://booth.example'
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
-async function fixture(base,href,{marked=false,hostname='booth.example'}={}){
+async function fixture(base,href,{marked=false,hostname='booth.example',button=false}={}){
  const messages=[],listeners={}
  class Element {closest(){return anchor}}
  const attrs=new Map(marked?[['data-booth-workflow','true']]:[])
  attrs.set('target','_blank')
- const anchor=Object.assign(new Element(),{href,textContent:'View workflow ↗',hasAttribute:k=>attrs.has(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)})
+ if(button)attrs.set('data-booth-href',href)
+ // A button carries its destination in data-booth-href and has no href property.
+ const anchor=Object.assign(new Element(),button?{}:{href},{textContent:'View workflow ↗',hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k)??null,setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)})
  const parent={postMessage:message=>messages.push(message)}
  const location={origin,hostname,href:origin+'/no-roads/?booth=1',pathname:'/no-roads/',search:'?booth=1'}
  const document={documentElement:{dataset:{}},head:{append(){}},body:{},readyState:'complete',querySelectorAll:()=>[anchor],createElement:()=>({addEventListener(){}}),addEventListener:(name,fn)=>{listeners[name]=fn}}
@@ -49,4 +51,10 @@ test('same-origin exact runs stay exact and a mismatched proxy maps to the confi
   const f=await fixture('/_temporal/primary/',origin+'/_temporal'+prefix+'/namespaces/demo/workflows/job/run/timeline',{marked:true})
   await f.click();assert.equal(f.messages.at(-1).url,origin+'/_temporal/primary/namespaces/demo/workflows/job/run/timeline')
  }
+})
+test('buttons carrying data-booth-href route like links, so kiosk controls need no href',async()=>{
+ const f=await fixture('/_temporal/primary/','https://cloud.temporal.io/namespaces/demo/workflows/job-1/run-2/timeline',{marked:true,button:true})
+ assert.equal(f.messages.at(-1).url,origin+'/_temporal/primary/namespaces/demo/workflows/job-1/run-2/timeline')
+ assert.equal(await f.click(),true)
+ assert.equal(f.messages.at(-1).activate,true)
 })

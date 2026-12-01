@@ -39,6 +39,7 @@ function App() {
   const [transferId, setTransferId] = useState<string | null>(null)
   const [workflowId, setWorkflowId] = useState<string | null>(null)
   const [isTransferring, setIsTransferring] = useState(false)
+  const [transferError, setTransferError] = useState('')
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [executionScenario, setExecutionScenario] = useState<Settings['scenario']>('happy_path')
   const [temporalUi, setTemporalUi] = useState<TemporalUiInfo | null>(null)
@@ -81,6 +82,7 @@ function App() {
   }, [])
 
   const handleNewTransfer = useCallback(() => {
+    setTransferError('')
     setTransferId(null)
     setWorkflowId(null)
     setTemporalWorkflowUrl(null)
@@ -106,6 +108,7 @@ function App() {
 
   const handleConfirmTransfer = useCallback(async () => {
     setIsTransferring(true)
+    setTransferError('')
     try {
       const res = await fetch('/banking/api/transfers', {
         method: 'POST',
@@ -113,15 +116,21 @@ function App() {
         body: JSON.stringify({
           from_account: fromAccount,
           to_account: toAccount,
-          amount: parseFloat(amount),
+          amount: Number(amount),
         }),
       })
+      if (!res.ok) {
+        const failure = await res.json()
+        throw new Error(typeof failure.detail === 'string' ? failure.detail : 'Transfer could not start. Check the amount and try again.')
+      }
       const data = (await res.json()) as CreateTransferResponse
       setExecutionScenario(settings.scenario)
       setTransferId(data.transfer_id)
       setWorkflowId(data.workflow_id || null)
       setTemporalWorkflowUrl(data.temporal_ui_url || null)
       setScreen('tracking')
+    } catch (error) {
+      setTransferError(error instanceof Error ? error.message : 'Transfer could not start. Try again.')
     } finally {
       setIsTransferring(false)
     }
@@ -155,6 +164,7 @@ function App() {
             onConfirm={handleConfirmTransfer}
             onBack={() => setScreen('transfer')}
             isLoading={isTransferring}
+            error={transferError}
           />
         )
       case 'tracking':
@@ -175,11 +185,12 @@ function App() {
   return (
     <>
       <header className="topbar app-header">
-        <a href="/" className="brand" aria-label="Money transfer demo home">
+        {/* Buttons, not links, so a kiosk shows no URL under a finger; the booth routes data-booth-href. */}
+        <button type="button" data-booth-href="/" onClick={() => window.location.assign('/')} className="brand" aria-label="Money transfer demo home">
           <img src="/banking/static/temporal-logo.svg" alt="Temporal" width="129" height="33" />
           <span className="brand-divider" />
           <p className="eyebrow">Money transfer</p>
-        </a>
+        </button>
         <nav className="segmented" aria-label="Views">
           <button
             type="button"
@@ -206,11 +217,11 @@ function App() {
           >
             Scenario: {scenarioLabel}
           </button>
-          <a
-            data-booth-workflow="true" href={temporalUi?.namespace_url || undefined}
-            target="_blank"
-            rel="noreferrer"
-            aria-disabled={temporalUi?.namespace_url ? undefined : true}
+          <button
+            type="button"
+            data-booth-workflow="true" data-booth-href={temporalUi?.namespace_url || undefined}
+            onClick={() => temporalUi?.namespace_url && window.open(temporalUi.namespace_url, '_blank', 'noreferrer')}
+            disabled={!temporalUi?.namespace_url}
             className="button small secondary green booth-temporal-summary"
             title={
               temporalUi
@@ -219,7 +230,7 @@ function App() {
             }
           >
             Temporal UI &#8599;
-          </a>
+          </button>
         </div>
       </header>
 

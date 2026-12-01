@@ -186,3 +186,11 @@ main.station-surface-video { border:0; background:transparent; overflow:hidden; 
 .machine-controls input {max-width:100%;font-family:monospace;}
 
 .whiteboard-frame { display:block; width:100%; height:100%; flex:1; min-height:0; border:0; }
+
+/* Keep decorative GPU work still while the stylus is in use. */
+.launchpad-whiteboard .logo-track { animation-play-state:paused; }
+.launchpad > footer { gap:clamp(.25rem,1vw,1rem); }
+.launchpad > footer > button { min-width:0; padding-inline:clamp(.35rem,1.1vw,1rem); }
+
+.launchpad[data-navigation-position="top"] > footer { border-top:0; border-bottom:1px solid var(--border-default); padding-top:0; padding-bottom:1rem; }
+.station-preview-attract[data-navigation-position="top"] > .preview-footer { top:0; bottom:auto; }

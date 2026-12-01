@@ -264,3 +264,32 @@ test('a managed hosted booth can launch enabled demos after the laptop disconnec
  assert.equal(launchRestriction({id:'loan',tentative:false},runtime,effective,control.ready),null)
  assert.equal(launchRestriction({id:'loan',tentative:false},runtime,{...effective,demo_enabled:{loan:false}},control.ready),'Disabled for this station')
 })
+
+
+test('button row defaults to bottom; local choice survives reload and stays station scoped',()=>{
+ const storage=new Map()
+ const booth=load({storage})
+ assert.equal(booth.get().effective.navigation_position,'bottom')
+ booth.get().saveLocalNavigation('top')
+ assert.equal(booth.get().effective.navigation_position,'top')
+ assert.equal(load({storage}).get().effective.navigation_position,'top')
+ assert.equal(load({storage,url:'http://booth.invalid/?station=4'}).get().effective.navigation_position,'bottom')
+})
+test('controller navigation saves supersede local choice without unrelated settings doing so',async()=>{
+ const storage=new Map()
+ let remote=state(1)
+ const booth=load({storage,fetch:async()=>response(remote)})
+ await booth.get().refresh()
+ booth.get().saveLocalNavigation('top')
+ remote=state(2);remote.display_generations={'1':1}
+ await booth.get().refresh()
+ assert.equal(booth.get().effective.navigation_position,'top')
+ remote=state(3);remote.stations['1'].navigation_position='bottom';remote.stations['1'].navigation_generation=1
+ await booth.get().refresh()
+ assert.equal(booth.get().effective.navigation_position,'bottom')
+ assert.equal(load({storage}).get().effective.navigation_position,'bottom')
+})
+test('invalid saved button row position does not prevent loading a station',()=>{
+ const storage=new Map([['reinvent-local-navigation-v1',JSON.stringify({'1':{position:'left',generation:0}})]])
+ assert.equal(load({storage}).get().effective.navigation_position,'bottom')
+})

@@ -10,6 +10,7 @@ interface TransferReviewProps {
   onConfirm: () => void
   onBack: () => void
   isLoading: boolean
+  error?: string
 }
 
 export function TransferReview({
@@ -20,6 +21,7 @@ export function TransferReview({
   onConfirm,
   onBack,
   isLoading,
+  error,
 }: TransferReviewProps) {
   const from = accounts.find((a) => a.id === fromAccount)
   const to = accounts.find((a) => a.id === toAccount)
@@ -79,10 +81,11 @@ export function TransferReview({
       </div>
 
       <div className="banking-screen-actions p-4 border-t border-border">
+        {error && <p role="alert">{error}</p>}
         <button
           type="button"
           onClick={onConfirm}
-          disabled={isLoading}
+          disabled={isLoading || !from || !Number.isFinite(amount) || amount <= 0 || amount > from.balance}
           aria-busy={isLoading}
           className="button primary ultraviolet w-full"
         >

@@ -62,7 +62,6 @@
   },(error:Error)=>loadError=error.message);
 
   const workflowLink=$derived(view&&sessionId?`${view.temporal_ui_url}/workflows/${encodeURIComponent(sessionId)}`+(runId?`/${encodeURIComponent(runId)}/timeline`:''):null);
-  const consoleLink=$derived(sessionId?`console/?s=${encodeURIComponent(sessionId)}`:'console/');
 </script>
 
 <div class="app" class:motion-paused={motion.paused}>
@@ -71,12 +70,13 @@
     <div class="brand"><img src={logo} alt="Temporal" width="132" height="34"/><div><p class="eyebrow">Agent Harness · Human in the loop</p><h1 class="title">Ziggy, a durable travel agent</h1></div></div>
     <nav class="links" aria-label="Views">
       <button class="button secondary" onclick={()=>void allTrips()} disabled={creating!==null}>All trips</button>
-      {#if workflowLink}<a data-booth-workflow="true" class="button secondary" href={workflowLink} target="_blank" rel="noreferrer">View workflow</a>{/if}
-      <a class="button secondary" href={consoleLink}>Harness console</a>
+      <!-- A button, not a link, so a kiosk shows no URL under a finger; the booth routes data-booth-href. -->
+      {#if workflowLink}<button type="button" data-booth-workflow="true" class="button secondary" data-booth-href={workflowLink} onclick={()=>window.open(workflowLink,'_blank','noreferrer')}>View workflow</button>{/if}
       {#if !motion.reduced}<button class="button secondary" aria-pressed={motion.paused} onclick={toggleMotion}>{motion.paused?'Play motion':'Pause motion'}</button>{/if}
       <button class="button primary" onclick={newTrip} disabled={!view||creating!==null}>New trip</button>
     </nav>
   </header>
+  <p class="harness-console-note">In a production system you could view the Harness Console for information and debugging.</p>
   {#if previewNotice}<aside class="card booth-native-notice" role="status">{previewNotice}</aside>{/if}
   {#if loadError}<div class="card failure" role="alert">{loadError}</div>{/if}
   {#if sessionId && !preview}
@@ -113,3 +113,7 @@
     </main>
   {/if}
 </div>
+
+<style>
+  .harness-console-note { margin:.25rem 0 .75rem; color:var(--text-muted,#aaa); font-size:.85rem; }
+</style>

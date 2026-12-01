@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {workflowTarget,guardWorkflowLinks} from '../src/workflowNavigation.ts'
+import {workflowTarget,guardWorkflowLinks,isWorkflowLink} from '../src/workflowNavigation.ts'
 import {showInTemporalFrame,styleTemporalFrame} from '../src/temporalFrame.ts'
 const origin='http://booth.local'
 const base='/_temporal/namespaces/default/workflows'
@@ -58,15 +58,43 @@ test('owned iframe guard cancels new-tab, same-frame and middle-click navigation
   remove();assert.equal(disconnected,true);assert.deepEqual(handlers,{})
  }finally{globalThis.MutationObserver=previous}
 })
-test('Temporal UI links to itself lose their new tab; outside links keep it',()=>{
+test('Temporal UI links stay internal and Temporal help cannot open a new tab',()=>{
  const previous=globalThis.window;globalThis.window={location:{origin}}
  try{
   let onClick
   const doc={readyState:'complete',location:{href:origin+base},getElementById:()=>({}),addEventListener:(type,fn,capture)=>{assert.equal(type,'click');assert.equal(capture,true);onClick=fn}}
   styleTemporalFrame({contentDocument:doc})
-  const click=href=>{let target=true;const link={href,removeAttribute:()=>{target=false}};onClick({target:{closest:()=>link}});return target}
-  assert.equal(click(origin+'/_temporal/primary/namespaces/ns/workflows/child/run/history'),false)
-  assert.equal(click('https://docs.temporal.io/workflows'),true)
-  assert.equal(click('http://[bad'),true)
+  const click=href=>{let target=true,prevented=false;const link={href,ownerDocument:doc,hasAttribute:()=>false,removeAttribute:()=>{target=false}};onClick({target:{closest:()=>link},preventDefault(){prevented=true},stopImmediatePropagation(){}});return {target,prevented}}
+  assert.deepEqual(click(origin+'/_temporal/primary/namespaces/ns/workflows/child/run/history'),{target:false,prevented:false})
+  assert.deepEqual(click('https://docs.temporal.io/workflows'),{target:true,prevented:true})
+  assert.deepEqual(click('http://[bad'),{target:true,prevented:false})
  }finally{globalThis.window=previous}
+})
+
+
+test('nested preview Temporal links select the bottom panel and detach cleanly',()=>{
+ const previous=globalThis.MutationObserver
+ const observers=[]
+ globalThis.MutationObserver=class {constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}
+ try{
+  const selection=[]
+  function fixture(anchors=[]){const handlers={};return {handlers,documentElement:{},querySelectorAll:selector=>selector==='iframe'?[]:anchors,defaultView:{addEventListener:(kind,fn)=>{handlers[kind]=fn},removeEventListener:kind=>delete handlers[kind]}}}
+  const link={href:'https://docs.temporal.io/workflows',hasAttribute:()=>false,textContent:'Temporal documentation'}
+  const child=fixture([link]),root=fixture()
+  root.querySelectorAll=selector=>selector==='iframe'?[{contentDocument:child}]:[]
+  const dispose=guardWorkflowLinks({contentDocument:root},'/_temporal/primary/',origin,value=>selection.push(value))
+  let prevented=false
+  child.handlers.click({target:{closest:()=>link},preventDefault(){prevented=true},stopImmediatePropagation(){}})
+  assert.equal(prevented,true)
+  assert.deepEqual(selection,[origin+'/_temporal/primary/'])
+  link.href='https://cloud.temporal.io/namespaces/default/workflows/job/run/timeline'
+  child.handlers.click({target:{closest:()=>link},preventDefault(){},stopImmediatePropagation(){}})
+  assert.equal(selection.at(-1),origin+'/_temporal/primary/namespaces/default/workflows/job/run/timeline')
+  assert.equal(isWorkflowLink('https://temporal.io/product',false,origin),true)
+  assert.equal(isWorkflowLink('https://temporal.io.evil.test/',false,origin),false)
+  root.querySelectorAll=()=>[]
+  observers[0].fn()
+  assert.deepEqual(child.handlers,{})
+  dispose();assert.deepEqual(root.handlers,{})
+ }finally{globalThis.MutationObserver=previous}
 })
