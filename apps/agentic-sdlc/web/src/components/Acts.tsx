@@ -4,7 +4,7 @@
 import { ago, api, money, temporalLink, type Config, type RunSummary, type Overview } from "../api";
 import { useState } from "react";
 import { usePoll } from "../live";
-import { CRITERIA, LIFECYCLE, RECAP, STATS } from "../story";
+import { CRITERIA, LIFECYCLE, RECAP } from "../story";
 import { StorefrontPanel } from "./Panels";
 
 export function ResultAct({ session, config, onOpenRun, onStart, canStart = true }: { session: Overview; config: Config; onOpenRun: (id: string) => void; onStart: () => void; canStart?: boolean }) {
@@ -62,15 +62,6 @@ export function WhyAct() {
           </li>
         ))}
       </ol>
-      <div className="stat-grid">
-        {STATS.map((s) => (
-          <figure key={s.value} className="card stat-card">
-            <span className="stat-value">{s.value}</span>
-            <blockquote>{s.claim}</blockquote>
-            <figcaption><a href={s.source.url} target="_blank" rel="noreferrer">{s.source.label}</a></figcaption>
-          </figure>
-        ))}
-      </div>
     </div>
   );
 }
@@ -86,11 +77,6 @@ export function HardAct() {
             <span className="mono criterion-id">{c.id}</span>
             <h3 className="heading">{c.title}</h3>
             <p>{c.problem}</p>
-            {c.quote && (
-              <blockquote>
-                “{c.quote.text}” <a href={c.quote.source.url} target="_blank" rel="noreferrer">{c.quote.source.label}</a>
-              </blockquote>
-            )}
             <p className="beat"><span className="eyebrow">In the live run</span> {c.beat}</p>
           </article>
         ))}

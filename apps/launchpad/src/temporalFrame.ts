@@ -1,3 +1,5 @@
+import {isWorkflowLink,workflowTarget} from './workflowNavigation.ts'
+
 /**
  * The lower Temporal UI panel is a same-origin /_temporal/ iframe. It loads once;
  * later workflow selections navigate inside it so Temporal UI's own router swaps
@@ -44,10 +46,16 @@ export function preferDarkTemporalUi() {
 
 /** A kiosk has no tab bar: Temporal UI's own new-tab links to itself stay in the panel. */
 function keepInPanel(event: Event) {
-  const link = (event.target as Element | null)?.closest?.('a[href][target]') as HTMLAnchorElement | null
+  const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
   if (!link || !URL.canParse(link.href)) return
   const url = new URL(link.href)
-  if (url.origin === window.location.origin && url.pathname.startsWith('/_temporal/')) link.removeAttribute('target')
+  if (url.origin === window.location.origin && url.pathname.startsWith('/_temporal/')) {link.removeAttribute('target');return}
+  if(isWorkflowLink(link.href,link.hasAttribute('data-booth-workflow'),window.location.origin)){
+    event.preventDefault();event.stopImmediatePropagation()
+    const doc=link.ownerDocument
+    const destination=workflowTarget(link.href,doc.location.href,window.location.origin)
+    if(destination&&destination!==doc.location.href)doc.defaultView?.location.assign(destination)
+  }
 }
 
 /** Hide Temporal UI's navigation chrome. Call on every iframe load. */

@@ -62,7 +62,6 @@
   },(error:Error)=>loadError=error.message);
 
   const workflowLink=$derived(view&&sessionId?`${view.temporal_ui_url}/workflows/${encodeURIComponent(sessionId)}`+(runId?`/${encodeURIComponent(runId)}/timeline`:''):null);
-  const consoleLink=$derived(sessionId?`console/?s=${encodeURIComponent(sessionId)}`:'console/');
 </script>
 
 <div class="app" class:motion-paused={motion.paused}>
@@ -72,11 +71,11 @@
     <nav class="links" aria-label="Views">
       <button class="button secondary" onclick={()=>void allTrips()} disabled={creating!==null}>All trips</button>
       {#if workflowLink}<a data-booth-workflow="true" class="button secondary" href={workflowLink} target="_blank" rel="noreferrer">View workflow</a>{/if}
-      <a class="button secondary" href={consoleLink}>Harness console</a>
       {#if !motion.reduced}<button class="button secondary" aria-pressed={motion.paused} onclick={toggleMotion}>{motion.paused?'Play motion':'Pause motion'}</button>{/if}
       <button class="button primary" onclick={newTrip} disabled={!view||creating!==null}>New trip</button>
     </nav>
   </header>
+  <p class="harness-console-note">In a production system you could view the Harness Console for information and debugging.</p>
   {#if previewNotice}<aside class="card booth-native-notice" role="status">{previewNotice}</aside>{/if}
   {#if loadError}<div class="card failure" role="alert">{loadError}</div>{/if}
   {#if sessionId && !preview}
@@ -113,3 +112,7 @@
     </main>
   {/if}
 </div>
+
+<style>
+  .harness-console-note { margin:.25rem 0 .75rem; color:var(--text-muted,#aaa); font-size:.85rem; }
+</style>
