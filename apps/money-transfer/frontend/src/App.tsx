@@ -39,6 +39,7 @@ function App() {
   const [transferId, setTransferId] = useState<string | null>(null)
   const [workflowId, setWorkflowId] = useState<string | null>(null)
   const [isTransferring, setIsTransferring] = useState(false)
+  const [transferError, setTransferError] = useState('')
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [executionScenario, setExecutionScenario] = useState<Settings['scenario']>('happy_path')
   const [temporalUi, setTemporalUi] = useState<TemporalUiInfo | null>(null)
@@ -81,6 +82,7 @@ function App() {
   }, [])
 
   const handleNewTransfer = useCallback(() => {
+    setTransferError('')
     setTransferId(null)
     setWorkflowId(null)
     setTemporalWorkflowUrl(null)
@@ -106,6 +108,7 @@ function App() {
 
   const handleConfirmTransfer = useCallback(async () => {
     setIsTransferring(true)
+    setTransferError('')
     try {
       const res = await fetch('/banking/api/transfers', {
         method: 'POST',
@@ -113,15 +116,21 @@ function App() {
         body: JSON.stringify({
           from_account: fromAccount,
           to_account: toAccount,
-          amount: parseFloat(amount),
+          amount: Number(amount),
         }),
       })
+      if (!res.ok) {
+        const failure = await res.json()
+        throw new Error(typeof failure.detail === 'string' ? failure.detail : 'Transfer could not start. Check the amount and try again.')
+      }
       const data = (await res.json()) as CreateTransferResponse
       setExecutionScenario(settings.scenario)
       setTransferId(data.transfer_id)
       setWorkflowId(data.workflow_id || null)
       setTemporalWorkflowUrl(data.temporal_ui_url || null)
       setScreen('tracking')
+    } catch (error) {
+      setTransferError(error instanceof Error ? error.message : 'Transfer could not start. Try again.')
     } finally {
       setIsTransferring(false)
     }
@@ -155,6 +164,7 @@ function App() {
             onConfirm={handleConfirmTransfer}
             onBack={() => setScreen('transfer')}
             isLoading={isTransferring}
+            error={transferError}
           />
         )
       case 'tracking':

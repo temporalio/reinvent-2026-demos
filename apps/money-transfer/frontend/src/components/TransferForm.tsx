@@ -30,8 +30,11 @@ export function TransferForm({
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val)
 
+  const source = accounts.find(account => account.id === fromAccount)
+  const value = Number(amount)
+  const overBalance = !!source && Number.isFinite(value) && value > source.balance
   const canProceed =
-    fromAccount && toAccount && fromAccount !== toAccount && parseFloat(amount) > 0
+    !!source && toAccount && fromAccount !== toAccount && Number.isFinite(value) && value > 0 && !overBalance
 
   const fromOptions = [
     { value: '', label: 'Select account' },
@@ -68,12 +71,16 @@ export function TransferForm({
               inputMode="decimal"
               min="0"
               step="0.01"
+              max={source?.balance}
+              aria-invalid={overBalance}
+              aria-describedby={overBalance ? "amount-error" : undefined}
               placeholder="0.00"
               aria-labelledby="amount-label"
               value={amount}
               onChange={(e) => onAmountChange(e.target.value)}
             />
           </div>
+          {overBalance && <p id="amount-error" role="alert">Insufficient funds. Available: {formatCurrency(source!.balance)}.</p>}
         </div>
 
         <div className="quick-amounts chips" role="group" aria-label="Quick amounts">

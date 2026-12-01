@@ -237,3 +237,12 @@ The screensaver logo no longer opens it. The board starts dark and saves after
 strokes rather than during them; drawing stays local to the browser on that Mini.
 This does not change UPDD or the TV driver. Verify physical stylus latency after a
 later staff-controlled rollout.
+
+### Money Transfer amounts
+
+The form shows **Insufficient funds** and blocks review when an amount exceeds the
+selected source account's displayed balance. The API also rejects excessive,
+nonpositive or nonfinite amounts before starting a Workflow. These checks use the
+demo's configured account balances. The intentional invalid-destination scenario
+still reaches its Workflow. A rejected API request stays on the review screen with
+an error message.
