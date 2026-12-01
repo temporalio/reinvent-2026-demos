@@ -10,13 +10,20 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {markdownPanel} from '../src/panelLinks.ts'
 import {CRITERIA} from '../src/story.ts'
-const code=ts.transpileModule(readFileSync(new URL('../src/components/Markdown.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
-const exports={}
-vm.runInNewContext(code,{exports,require(name){return {'react/jsx-runtime':jsxRuntime,'react-markdown':{default:ReactMarkdown,__esModule:true},'remark-gfm':{default:remarkGfm,__esModule:true},'../panelLinks':{markdownPanel}}[name]}})
+// Load a component the way Vite would: transpile its TSX and resolve its imports from the map.
+function load(file,modules){
+ const code=ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
+ const exports={}
+ vm.runInNewContext(code,{exports,require(name){return {'react/jsx-runtime':jsxRuntime,...modules}[name]}})
+ return exports
+}
+const {LinkButton}=load('../src/components/LinkButton.tsx',{})
+const exports=load('../src/components/Markdown.tsx',{'react-markdown':{default:ReactMarkdown,__esModule:true},'remark-gfm':{default:remarkGfm,__esModule:true},'../panelLinks':{markdownPanel},'./LinkButton':{LinkButton}})
 const render=text=>renderToStaticMarkup(React.createElement(exports.Markdown,{text}))
-test('only bottom-panel destinations remain clickable, including automatic URLs',()=>{
+test('only bottom-panel destinations remain tappable buttons, including automatic URLs',()=>{
  const html=render('[PR](https://github.com/org/repo/pull/1) [workflow](/_temporal/primary/namespaces/ns/workflows/job/run) [help](https://docs.temporal.io/) [article](https://example.com/article) https://example.org/ [email](mailto:staff@example.com)')
- assert.equal((html.match(/<a /g)||[]).length,3)
+ assert.doesNotMatch(html,/<a /)
+ assert.equal((html.match(/<button [^>]*data-booth-href=/g)||[]).length,3)
  assert.equal((html.match(/data-booth-workflow="true"/g)||[]).length,2)
  assert.doesNotMatch(html,/target=|href="https:\/\/example|href="mailto:/)
  assert.match(html,/<span>article<\/span>/)

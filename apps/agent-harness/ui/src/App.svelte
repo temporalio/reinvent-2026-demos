@@ -70,7 +70,8 @@
     <div class="brand"><img src={logo} alt="Temporal" width="132" height="34"/><div><p class="eyebrow">Agent Harness · Human in the loop</p><h1 class="title">Ziggy, a durable travel agent</h1></div></div>
     <nav class="links" aria-label="Views">
       <button class="button secondary" onclick={()=>void allTrips()} disabled={creating!==null}>All trips</button>
-      {#if workflowLink}<a data-booth-workflow="true" class="button secondary" href={workflowLink} target="_blank" rel="noreferrer">View workflow</a>{/if}
+      <!-- A button, not a link, so a kiosk shows no URL under a finger; the booth routes data-booth-href. -->
+      {#if workflowLink}<button type="button" data-booth-workflow="true" class="button secondary" data-booth-href={workflowLink} onclick={()=>window.open(workflowLink,'_blank','noreferrer')}>View workflow</button>{/if}
       {#if !motion.reduced}<button class="button secondary" aria-pressed={motion.paused} onclick={toggleMotion}>{motion.paused?'Play motion':'Pause motion'}</button>{/if}
       <button class="button primary" onclick={newTrip} disabled={!view||creating!==null}>New trip</button>
     </nav>
