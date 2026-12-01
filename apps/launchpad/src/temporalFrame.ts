@@ -7,9 +7,13 @@
 const CHROME_STYLE_ID = 'booth-temporal-chrome'
 // Selectors from Temporal UI's rendered DOM: the left sidebar's wrapper and the
 // top bar holding the namespace selector (which becomes a bottom bar below `md`).
+// On a workflow page, the header above the Timeline / Event History tabs (status,
+// actions, ID, start/end details and alerts) pushes the timeline below the fold, so
+// only the tabs stay. "Back to Workflows" stays: it is the panel's only way to the list.
 const CHROME_CSS = `
 div:has(> nav[data-testid="navigation-header"]), nav[data-testid="top-nav"] { display: none !important; }
 main#content { padding-bottom: 0 !important; }
+main#content header:has(> .tabs > [role="tablist"]) > :not(.tabs) { display: none !important; }
 `
 
 function loadedDocument(frame: HTMLIFrameElement): Document | null {
