@@ -56,7 +56,7 @@ def default_config():
         'global': {'demo_enabled': {}, 'network_mode': 'online', 'display': dict(DEFAULT_DISPLAY)},
         'stations': {
             station: {'label': f'Mac Mini {station}', 'overrides': {'demo_enabled': {}},
-                      'display': {}, 'last_seen': None}
+                      'display': {}, 'navigation_position': 'bottom', 'navigation_generation': 0, 'last_seen': None}
             for station in STATION_IDS
         },
     }
@@ -389,13 +389,15 @@ def global_mutation(body):
 
 
 def station_mutation(body, station):
-    object_fields(body, {'revision', 'overrides', 'display', 'label', 'iframe_defaults', 'commit_display'}, 'Request')
+    object_fields(body, {'revision', 'overrides', 'display', 'label', 'navigation_position', 'iframe_defaults', 'commit_display'}, 'Request')
     validate_display_commit(body)
     revision = revision_of(body)
     if not set(body) - {'revision'}:
         raise ApiError(422, 'invalid_settings', 'Provide station overrides, display settings, or a label.')
     if 'label' in body and (not isinstance(body['label'], str) or not 1 <= len(body['label'].strip()) <= 64):
         raise ApiError(422, 'invalid_settings', 'Station label must contain 1–64 characters.')
+    if 'navigation_position' in body and body['navigation_position'] not in ('top', 'bottom'):
+        raise ApiError(422, 'invalid_settings', 'Button row position must be top or bottom.')
     overrides = body.get('overrides', {})
     object_fields(overrides, {'demo_enabled', 'demo_hidden', 'network_mode'}, 'Station overrides')
     for field in ('demo_enabled', 'demo_hidden'):
@@ -410,6 +412,9 @@ def station_mutation(body, station):
         target = config['stations'][station]
         if 'label' in body:
             target['label'] = body['label'].strip()
+        if 'navigation_position' in body:
+            target['navigation_position'] = body['navigation_position']
+            target['navigation_generation'] = target.get('navigation_generation', 0) + 1
         for field in ('demo_enabled', 'demo_hidden'):
             if field in overrides:
                 apply_demos(target['overrides'].setdefault(field, {}), overrides[field])
