@@ -12,6 +12,7 @@ import { ExecutionProgress } from './ExecutionProgress'
 import { readTacoExecution, displayedTacoPhase, type TacoExecution, type PhaseSelection } from './tacoExecution'
 import { ArchitecturePanel } from './ArchitecturePanel'
 import { guardWorkflowLinks, workflowTarget } from './workflowNavigation'
+import {guardGitHubLinks} from './githubNavigation'
 import { preferDarkTemporalUi, showInTemporalFrame, styleTemporalFrame } from './temporalFrame'
 
 const videoChapters = [
@@ -139,11 +140,13 @@ export function DemoStage({ demo, persona, temporalUi, temporalZoom=100, station
   function guardApp(){
     removeWorkflowGuard.current()
     if(!appFrame.current)return
-    removeWorkflowGuard.current=guardWorkflowLinks(appFrame.current,temporalUi,location.origin,url=>{
+    const removeGitHub=demo.id==='agentic-sdlc'?guardGitHubLinks(appFrame.current,()=>setTab('code')):()=>{}
+    const removeTemporal=guardWorkflowLinks(appFrame.current,temporalUi,location.origin,url=>{
       if(url){setWorkflowUrl(url);if(temporalFrame.current)showInTemporalFrame(temporalFrame.current,url,{resetScroll:true});lastWorkflow.current=url}
       if(liveHolodeck)setInspectWorkflow(true)
       setTab('temporal')
     })
+    removeWorkflowGuard.current=()=>{removeGitHub();removeTemporal()}
   }
   useEffect(()=>{guardApp();return()=>removeWorkflowGuard.current()},[temporalUi,liveHolodeck,demo.id])
 
@@ -170,7 +173,7 @@ export function DemoStage({ demo, persona, temporalUi, temporalZoom=100, station
   </section>
   return <div className={`demo-stage${holodeck?' demo-stage-holodeck':''}`}>
     <section className="stage-application" aria-label="Live demo interaction and controls">
-      <div className="app-viewport"><iframe ref={appFrame} onLoad={guardApp} title={`${demo.title}: live interaction and controls`} src={`${demo.path}?persona=${persona.toLowerCase()}&booth=1&sharedStage=1${stationId?`&station=${encodeURIComponent(stationId)}`:""}`} allow="camera; fullscreen" /></div>
+      <div className="app-viewport"><iframe ref={appFrame} sandbox={demo.id==='agentic-sdlc'?'allow-scripts allow-same-origin allow-forms allow-downloads allow-modals':undefined} onLoad={guardApp} title={`${demo.title}: live interaction and controls`} src={`${demo.path}?persona=${persona.toLowerCase()}&booth=1&sharedStage=1${stationId?`&station=${encodeURIComponent(stationId)}`:""}`} allow="camera; fullscreen" /></div>
     </section>
     {!holodeck && <section className="stage-information" aria-label="Under the hood">
       <div className="stage-heading"><span>UNDER THE HOOD</span><span>{persona.toUpperCase()}</span>{inspectWorkflow && liveHolodeck && <button type="button" onClick={()=>setInspectWorkflow(false)}>Return to full demo</button>}</div>

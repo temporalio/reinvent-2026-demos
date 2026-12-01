@@ -262,3 +262,15 @@ settings do not clear a local choice. The setting applies on the next poll witho
 reloading the running demo or changing its saved zoom and geometry. Existing
 screensaver behavior is unchanged. Update the laptop and stations before using
 this new option. Deployment and running-system restarts remain staff-controlled.
+
+
+### SDLC GitHub links stay in the booth
+
+In the embedded SDLC demo, GitHub links select the existing **See it on GitHub**
+recorded walkthrough in the lower panel. This includes issue, PR, approval,
+Markdown, nested storefront and JavaScript popup links. The upper run stays open.
+GitHub still blocks direct page embedding, so the lower view remains explicitly
+labeled as a recording rather than the current run. SDLC's iframe also blocks new
+browser windows and top-level navigation. This launcher-side fix works with the
+existing hosted SDLC frontend after the launcher is updated. Standalone SDLC
+outside the booth is unchanged. Merge only; deployment stays staff-controlled.
