@@ -5,6 +5,7 @@ import { ago, api, money, temporalLink, type Config, type RunSummary, type Overv
 import { useState } from "react";
 import { usePoll } from "../live";
 import { CRITERIA, LIFECYCLE, RECAP } from "../story";
+import { LinkButton } from "./LinkButton";
 import { StorefrontPanel } from "./Panels";
 
 export function ResultAct({ session, config, onOpenRun, onStart, canStart = true }: { session: Overview; config: Config; onOpenRun: (id: string) => void; onStart: () => void; canStart?: boolean }) {
@@ -41,9 +42,9 @@ function RunCard({ run, config, onOpen }: { run: RunSummary; config: Config; onO
       </div>
       <div className="run-card-links">
         <button className="button small primary ultraviolet" onClick={onOpen}>Replay the run</button>
-        {run.issue_url && <a href={run.issue_url} target="_blank" rel="noreferrer">Issue</a>}
-        {run.pr_url && <a href={run.pr_url} target="_blank" rel="noreferrer">Pull request</a>}
-        <a data-booth-workflow="true" data-booth-inspect="true" href={temporalLink(config.temporal_ui, run.workflow_id, run.temporal_run_id)} target="_blank" rel="noreferrer">Event History</a>
+        {run.issue_url && <LinkButton className="text-link" href={run.issue_url}>Issue</LinkButton>}
+        {run.pr_url && <LinkButton className="text-link" href={run.pr_url}>Pull request</LinkButton>}
+        <LinkButton className="text-link" data-booth-workflow="true" data-booth-inspect="true" href={temporalLink(config.temporal_ui, run.workflow_id, run.temporal_run_id)}>Event History</LinkButton>
       </div>
     </div>
   );

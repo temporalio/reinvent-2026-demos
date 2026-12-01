@@ -11,6 +11,7 @@ import { CodePanel } from "./CodePanel";
 import { GraphLegend, PipelineGraph, hiddenUntilUsed } from "./PipelineGraph";
 import { Markdown } from "./Markdown";
 import { GitHubPanel, StorefrontPanel } from "./Panels";
+import { LinkButton } from "./LinkButton";
 
 const RUN_STATUS_LABEL: Record<string, string> = {
   running: "Running", waiting: "Waiting for GitHub", completed: "Done", rolled_back: "Rolled back",
@@ -91,7 +92,7 @@ export function RunConsole({ view, feeds, config, onError }: {
             <span className="meter-value">{(run.usage.input_tokens + run.usage.output_tokens).toLocaleString()}</span>
             <span className="muted">{run.usage.requests} model calls</span>
           </div>
-          <a className="button small secondary ultraviolet" data-booth-workflow="true" href={temporalLink(config.temporal_ui, view.workflow_id, view.temporal_run_id)} target="_blank" rel="noreferrer">Open in Temporal</a>
+          <LinkButton className="button small secondary ultraviolet" data-booth-workflow="true" href={temporalLink(config.temporal_ui, view.workflow_id, view.temporal_run_id)}>Open in Temporal</LinkButton>
         </div>
       </header>
 
@@ -180,17 +181,17 @@ function GitHubLinks({ run, repo }: { run: RunState; repo: string }) {
   return (
     <nav className="gh-chips" aria-label="On GitHub">
       {run.kind === "issue" && (run.issue_url
-        ? <a className="gh-chip" href={run.issue_url} target="_blank" rel="noreferrer">Issue #{number(run.issue_url)} ↗</a>
+        ? <LinkButton className="gh-chip" href={run.issue_url}>Issue #{number(run.issue_url)} ↗</LinkButton>
         : <span className="gh-chip pending">Taking the issue…</span>)}
-      {run.pr_url && <a className="gh-chip" href={run.pr_url} target="_blank" rel="noreferrer">PR #{number(run.pr_url)} ↗</a>}
+      {run.pr_url && <LinkButton className="gh-chip" href={run.pr_url}>PR #{number(run.pr_url)} ↗</LinkButton>}
       {run.check && (
-        <a className="gh-chip quiet" data-status={CHECK_VOCAB[run.check]} href={run.pr_url ? `${run.pr_url}/checks` : undefined}
-          target="_blank" rel="noreferrer" title={run.check_description}>
+        <LinkButton className="gh-chip quiet" data-status={CHECK_VOCAB[run.check]} href={run.pr_url ? `${run.pr_url}/checks` : undefined}
+          title={run.check_description}>
           <span className="status-dot" /> {CHECK_LABEL[run.check]}
-        </a>
+        </LinkButton>
       )}
-      {run.revert_pr_url && <a className="gh-chip revert" href={run.revert_pr_url} target="_blank" rel="noreferrer">Revert PR #{number(run.revert_pr_url)} ↗</a>}
-      {run.kind === "issue" && run.plan && <a className="gh-chip quiet" href={`https://github.com/${repo}/branches/all?query=${encodeURIComponent(run.run_id)}`} target="_blank" rel="noreferrer">Agent branches ↗</a>}
+      {run.revert_pr_url && <LinkButton className="gh-chip revert" href={run.revert_pr_url}>Revert PR #{number(run.revert_pr_url)} ↗</LinkButton>}
+      {run.kind === "issue" && run.plan && <LinkButton className="gh-chip quiet" href={`https://github.com/${repo}/branches/all?query=${encodeURIComponent(run.run_id)}`}>Agent branches ↗</LinkButton>}
     </nav>
   );
 }
@@ -233,7 +234,7 @@ function ConversationPanel({ view }: { view: RunView }) {
             <strong>@{f.author}</strong>
             {f.kind && <span className={`badge ${f.kind === "scope_change" ? "progress" : "idle"}`}>{KIND_LABEL[f.kind]}</span>}
             <span className="status-text mono">{STATUS_LABEL[f.status]}</span>
-            {f.url && <a href={f.url} target="_blank" rel="noreferrer" className="mono">↗</a>}
+            {f.url && <LinkButton href={f.url} className="text-link mono" aria-label={`@${f.author}'s comment on GitHub`}>↗</LinkButton>}
           </header>
           <Markdown text={f.text} />
           {f.reason && <p className="muted">Triage: {f.reason}</p>}
@@ -276,8 +277,7 @@ function GateCard({ view, now }: { view: RunView; now: number }) {
       {gate.closes_at && gate.key === "merge" && <ReviewWindow closesAt={gate.closes_at} opened={gate.waiting_since} now={now} />}
       {approval && (
         <p className="gate-reply">
-          A reviewer approves this in GitHub: <a className="gh-chip" href={gate.github_url ?? "#"} target="_blank"
-            rel="noreferrer">the waiting release run ↗</a>, <em>Review deployments</em>. Only the Environment's
+          A reviewer approves this in GitHub: <LinkButton className="gh-chip" href={gate.github_url}>the waiting release run ↗</LinkButton>, <em>Review deployments</em>. Only the Environment's
           reviewers can; typed commands are ignored.
         </p>
       )}
@@ -287,7 +287,7 @@ function GateCard({ view, now }: { view: RunView; now: number }) {
         {gate.commands.length > 0 && conversational && ", or comment,"}
         {" on "}
         {gate.github_url && !approval
-          ? <a className="gh-chip" href={gate.github_url} target="_blank" rel="noreferrer">{where} ↗</a>
+          ? <LinkButton className="gh-chip" href={gate.github_url}>{where} ↗</LinkButton>
           : <span className="mono">{approval ? `the ${WHERE[gate.key] ?? "issue"}` : where}</span>}
       </p>
       <p className="gate-explain">
@@ -299,7 +299,7 @@ function GateCard({ view, now }: { view: RunView; now: number }) {
         {gate.context && <p className="gate-context">{gate.context}</p>}
         {gate.key === "plan" && view.run.plan && <PlanSummary view={view} />}
         {gate.key === "production" && view.environments.staging_sha && (
-          <p><a href={`${view.apps}/staging/`} target="_blank" rel="noreferrer">Open the change on staging</a></p>
+          <p><LinkButton className="text-link" href={`${view.apps}/staging/`}>Open the change on staging</LinkButton></p>
         )}
       </div>
     </div>
@@ -365,7 +365,7 @@ function Backoff({ retry, temporalUrl }: { retry: Retry; temporalUrl: string }) 
       <div>Attempt {retry.attempt}: {explainFailure(retry.last_failure)}</div>
       <div>Waits between attempts, from the Retry Policy: {waits.length ? waits.map((w) => `${w}s`).join(" · ") : "none yet"}
         {retry.next_attempt_in !== null && <> · next attempt in {Math.max(0, Math.ceil(retry.next_attempt_in))}s</>}</div>
-      <div>Failed attempts spend no tokens. <a data-booth-workflow="true" data-booth-inspect="true" href={temporalUrl} target="_blank" rel="noreferrer">See the pending Activity in Temporal ↗</a></div>
+      <div>Failed attempts spend no tokens. <LinkButton className="text-link" data-booth-workflow="true" data-booth-inspect="true" href={temporalUrl}>See the pending Activity in Temporal ↗</LinkButton></div>
     </div>
   );
 }

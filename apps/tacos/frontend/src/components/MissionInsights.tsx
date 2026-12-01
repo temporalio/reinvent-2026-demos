@@ -88,7 +88,7 @@ function TemporalPanel({ temporalUi, workflowUrl, isTemporal, workflowId }: { te
     <h3>{temporalUi?.namespace ?? 'Waiting for backend configuration'}</h3>
     <p>{workflowId && isTemporal ? `Workflow: ${workflowId}` : 'Place a Temporal order to link directly to its execution.'}</p>
     <p>The backend supplies this address for its configured local or Cloud connection. Cloud authentication happens in the Temporal UI.</p>
-    {url ? <div className="temporal-actions"><a data-booth-workflow="true" className="mission-button" href={url} target="_blank" rel="noreferrer">Open Temporal UI ↗</a>
+    {url ? <div className="temporal-actions"><button type="button" data-booth-workflow="true" className="mission-button" data-booth-href={url} onClick={() => window.open(url, '_blank', 'noreferrer')}>Open Temporal UI ↗</button>
       {window.parent===window && frameUrl && <button className="mission-button secondary" onClick={() => setEmbeddedUrl(embeddedUrl === frameUrl ? null : frameUrl)}>{embeddedUrl === frameUrl ? 'Close embedded UI' : 'Embed local UI'}</button>}</div> : <p>No execution link is available in this mode.</p>}
     {window.parent===window && embeddedUrl && embeddedUrl === frameUrl && <iframe title="Temporal UI for the configured backend" src={frameUrl} className="temporal-frame" />}
     <p className="mission-note">The external link remains available if authentication or browser framing rules prevent embedding. Zoom gestures inside an embedded Temporal UI are controlled by that application.</p>

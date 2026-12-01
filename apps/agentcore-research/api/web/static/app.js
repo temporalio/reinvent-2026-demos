@@ -79,7 +79,7 @@
     if (inc.temporalUrl) {
       const execution=new URL(inc.temporalUrl,location.href);
       if(inc.runId && /\/workflows\/[^/]+\/?$/.test(execution.pathname))execution.pathname=execution.pathname.replace(/\/$/,'')+'/'+encodeURIComponent(inc.runId)+'/timeline';
-      $("temporal-link").href=execution.href;
+      $("temporal-link").dataset.boothHref=execution.href;
     }
     renderIncident(inc);
     renderProof(inc.proof);

@@ -14,7 +14,7 @@ class CodeExamplesTests(unittest.TestCase):
     def setUpClass(cls):
         cls.payload = json.loads((ROOT / 'apps/launchpad/public/booth/code-examples.json').read_text())
 
-    def test_every_demo_has_eight_distinct_focused_examples(self):
+    def test_every_demo_has_eight_distinct_whole_workflow_examples(self):
         demos = self.payload['demos']
         catalog = json.loads((ROOT / 'apps/launchpad/src/catalog.json').read_text())
         self.assertEqual(set(demos), {demo['id'] for demo in catalog if demo.get('kind') != 'video'})
@@ -29,7 +29,8 @@ class CodeExamplesTests(unittest.TestCase):
                 for language, example in demo['examples'].items():
                     with self.subTest(language=language):
                         self.assertGreaterEqual(len(example['code'].splitlines()), 12)
-                        self.assertLessEqual(len(example['code'].splitlines()), 35)
+                        # Each example shows the whole Workflow; the panel scrolls.
+                        self.assertLessEqual(len(example['code'].splitlines()), 180)
                         if language != demo['nativeLanguage']:
                             self.assertEqual(example['kind'], 'illustrative')
                             self.assertIn('Illustrative equivalent', example['note'])
@@ -55,7 +56,7 @@ class CodeExamplesTests(unittest.TestCase):
             'data-pipeline': ('extract', 'transform', 'load'),
             'loan': ('decision', 'assessment'),
             'no-roads': ('simulat', 'process'),
-            'agentic-sdlc': ('test', 'feedback'),
+            'agentic-sdlc': ('review', 'merge'),
             'flight-simulator': ('seq', 'score'),
             'photo-booth': ('compos', 'email'),
         }

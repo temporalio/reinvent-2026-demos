@@ -23,8 +23,9 @@
     <p id="retry-note" class="muted"></p>
     <h2 class="small-heading">Input manifest</h2>
     <pre class="manifest-preview small-preview">{{ manifest.preview }}</pre>
-    {% if workflow_url %}<a data-booth-workflow="true" id="workflow-link" class="pipeline-button" href="{{ workflow_url }}">View workflow</a>{% endif %}
-    <a class="pipeline-button secondary" id="restart" href="/data-pipeline/?booth=1">Start another shipment</a>
+    {# Buttons, not links, so a kiosk shows no URL under a finger; the booth routes data-booth-href. #}
+    {% if workflow_url %}<button type="button" data-booth-workflow="true" id="workflow-link" class="pipeline-button" data-booth-href="{{ workflow_url }}" onclick="location.assign(this.dataset.boothHref)">View workflow</button>{% endif %}
+    <button type="button" class="pipeline-button secondary" id="restart" onclick="location.assign('/data-pipeline/?booth=1')">Start another shipment</button>
   </section>
 </div>
 <script>
@@ -59,7 +60,7 @@ function render(data){
  document.getElementById('checkpoint-status').textContent=data.state!=='running'?(data.state==='completed'?'The job completed. Start another shipment to explore a different scenario.':'This job has ended. The configured timeout or validation failure is recorded in Temporal; an expired checkpoint cannot be signaled. Start another shipment to try again.'):recovering?(recoveryPending?'Recovery Signal recorded. Waiting for the worker to continue this same run.':'Simulates deploying a code fix. Your workflow continues with completed work preserved.'):waiting?'The loaded data is waiting for your confirmation. The workflow has a 60-second checkpoint deadline.':data.step==='bug'?'The workflow is retrying a code bug. A corrected worker can resume it without repeating completed Activities.':'Temporal is coordinating the recorded steps shown on the left.';
  document.getElementById('retry-note').textContent=data.attempt>1?'Activity attempt '+data.attempt+'. Completed earlier stages are retained.':data.notice||'';
  document.getElementById('error-message').textContent='';
- if(data.workflow_url&&document.getElementById('workflow-link'))document.getElementById('workflow-link').href=data.workflow_url;
+ if(data.workflow_url&&document.getElementById('workflow-link'))document.getElementById('workflow-link').dataset.boothHref=data.workflow_url;
  document.getElementById('progress-bar').dataset.status=data.status;
 }
 async function refresh(){
