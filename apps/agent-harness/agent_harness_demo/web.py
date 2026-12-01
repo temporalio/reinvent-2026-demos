@@ -377,6 +377,21 @@ def create_app() -> FastAPI:
         await temporal().get_workflow_handle(session_id).signal("close")
         return JSONResponse({"ok": True}, headers=NO_STORE)
 
+    @api.post("/sessions/{session_id}/finish")
+    async def finish_session(session_id: str, prefix: Owner):
+        """Cancel this owned trip, including an active turn, rather than drain it."""
+        await require_owned(temporal(), prefix, session_id)
+        state = await _workflow_execution_state(temporal(), session_id)
+        if not state["closed"]:
+            try:
+                await temporal().get_workflow_handle(session_id).cancel()
+            except RPCError as error:
+                if error.status != RPCStatusCode.NOT_FOUND:
+                    raise
+            state = await _workflow_execution_state(temporal(), session_id)
+        # The UI waits for closed=True before saying the agent has stopped.
+        return JSONResponse(state, status_code=200 if state["closed"] else 202, headers=NO_STORE)
+
     @api.get("/agent-interface/{session_id}")
     async def agent_interface(session_id: str, prefix: Owner):
         agent = await owned_agent(prefix, session_id)
