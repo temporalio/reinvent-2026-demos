@@ -214,3 +214,26 @@ commit alone does not change that report, including when a container build fails
 Older supervisors report no installed revision until their next successful
 **Update from main & restart**. Update the control laptop as well to see these fields.
 A different hash means an update is available; it does not assert Git ancestry.
+
+
+### Daily usage and source QR codes
+
+Usage receipts already include their original UTC open timestamp and the laptop's
+receipt timestamp. After updating the controller, Mission Control adds a day
+selector and **Daily totals CSV** / **Timestamped opens CSV** downloads. Daily totals
+use Las Vegas dates (`America/Los_Angeles`), including for older receipts and delayed
+offline sync. The laptop saves `~/riv/demo-usage/demo-usage-daily.csv` alongside
+its existing all-time CSV, per-open CSV and permanent database. Counts remain demo
+opens, including repeat visits, rather than completed runs or unique visitors.
+
+Business impact panels have three short outcomes and a QR labeled
+“get the demo on github.” QR assets are bundled locally; scanning opens the source
+on the visitor's phone. Original repository mappings live in
+`apps/launchpad/src/demoSources.json`. Flight Simulator and Photo Booth link to their
+current implementation in this monorepo. Cornelia's video has no Business impact tab.
+
+**Whiteboard** is in the footer between **AI / AWS missions** and **Screensaver**.
+The screensaver logo no longer opens it. The board starts dark and saves after
+strokes rather than during them; drawing stays local to the browser on that Mini.
+This does not change UPDD or the TV driver. Verify physical stylus latency after a
+later staff-controlled rollout.

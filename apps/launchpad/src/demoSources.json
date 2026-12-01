@@ -1,0 +1,42 @@
+{
+  "tacos": {
+    "url": "https://github.com/temporal-sa/temporal-demo-dejavu-tacos",
+    "label": "Original demo source"
+  },
+  "money-transfer": {
+    "url": "https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer",
+    "label": "Original demo source"
+  },
+  "data-pipeline": {
+    "url": "https://github.com/temporal-sa/temporal-data-pipeline-demo",
+    "label": "Original demo source"
+  },
+  "loan": {
+    "url": "https://github.com/temporal-community/loan-underwriting-demo",
+    "label": "Original demo source"
+  },
+  "no-roads": {
+    "url": "https://github.com/temporal-sa/temporal-demo-serverless-no-roads",
+    "label": "Original demo source"
+  },
+  "agent-harness": {
+    "url": "https://github.com/temporal-sa/temporal-demo-agent-harness",
+    "label": "Original demo source"
+  },
+  "agentic-sdlc": {
+    "url": "https://github.com/temporal-sa/temporal-demo-agentic-sdlc",
+    "label": "Original demo source"
+  },
+  "agentcore-research": {
+    "url": "https://github.com/temporal-sa/temporal-demo-agentcore-oncall",
+    "label": "Original demo source"
+  },
+  "flight-simulator": {
+    "url": "https://github.com/temporalio/reinvent-2026-demos/tree/main/apps/flight-simulator",
+    "label": "Booth demo source"
+  },
+  "photo-booth": {
+    "url": "https://github.com/temporalio/reinvent-2026-demos/tree/main/apps/photo-booth",
+    "label": "Booth demo source"
+  }
+}

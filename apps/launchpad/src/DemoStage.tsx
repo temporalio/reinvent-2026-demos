@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import catalog from './catalog.json'
+import demoSources from './demoSources.json'
 import {businessStories as stories} from './businessImpact'
 import './stage.css'
 import {demoWorkflowList} from './demoWorkflowList'
@@ -31,6 +32,7 @@ const tabs: { id: Tab; label: string }[] = [
 
 
 export function DemoStage({ demo, persona, temporalUi, temporalZoom=100, stationId, notice, onPlaybackChange }: {demo:(typeof catalog)[number];persona:string;temporalUi:string|null;temporalZoom?:number;stationId?:string;notice?:string;onPlaybackChange?:(playing:boolean)=>void}) {
+  const source=demoSources[demo.id as keyof typeof demoSources]
   const [inspectWorkflow,setInspectWorkflow]=useState(false)
   const [photoResult,setPhotoResult]=useState(false)
   const [flightResult,setFlightResult]=useState(false)
@@ -175,7 +177,7 @@ export function DemoStage({ demo, persona, temporalUi, temporalZoom=100, station
       <div role="tablist" aria-label="Demo information" className="stage-tabs" onKeyDown={navigate}>{tabs.map((t,index)=><button key={t.id} ref={element=>{buttons.current[index]=element}} id={`${id}-${t.id}`} role="tab" aria-selected={tab===t.id} aria-controls={`${id}-panel-${t.id}`} tabIndex={tab===t.id?0:-1} onClick={()=>setTab(t.id)}>{t.id==='code' && demo.id==='agentic-sdlc'?'See it on GitHub':t.label}</button>)}</div>
       {demo.id==='tacos' && (tab==='architecture' || tab==='code') && <ExecutionProgress run={tacoRun} phase={phase} following={following} onSelect={phase=>setPhaseSelection({orderId:tacoRun?.orderId || null,phase})} onFollow={()=>setPhaseSelection(null)} />}
       {tabs.map(t=><div key={t.id} id={`${id}-panel-${t.id}`} role="tabpanel" aria-labelledby={`${id}-${t.id}`} tabIndex={0} hidden={tab!==t.id} className="stage-tab-content">
-        {t.id==='business' && <div className="business-story"><h2>{story?.headline}</h2><p>{story?.summary}</p><ul className="business-use-cases">{story?.bullets.map(point=><li key={point.label}><strong>{point.label}.</strong> {point.text}</li>)}</ul><p className="business-detail">{notice || story?.detail}</p></div>}
+        {t.id==='business' && <div className="business-layout"><div className="business-story"><h2>{story?.headline}</h2><p>{story?.summary}</p><ul className="business-use-cases">{story?.bullets.map(point=><li key={point.label}><strong>{point.label}.</strong> {point.text}</li>)}</ul><p className="business-detail">{notice || story?.detail}</p></div>{source&&<figure className="business-source"><figcaption>get the demo on github</figcaption><img src={`/booth/source-qr/${demo.id}.svg`} alt={`QR code for ${source.url}`} /></figure>}</div>}
         {t.id==='architecture' && tab==='architecture' && <ArchitecturePanel demoId={demo.id} execution={tacoRun} phase={phase} cursor={liveCursor} />}
         {t.id==='code' && (demo.id==='agentic-sdlc' ? tab==='code' && <iframe className="github-walkthrough-frame" title="Recorded GitHub repository and pull request walkthrough" src="/booth/github-walkthrough.html" /> : <CodeSamples demoId={demo.id} execution={tacoRun} phase={phase} money={moneyRun} cursor={liveCursor} />)}
         {t.id==='temporal' && (temporalUi ? <div className="temporal-viewport"><iframe ref={temporalFrame} title={`${demo.title}: Temporal workflow history`} src={workflowUrl || demoWorkflowList(temporalUi,demo.id,location.origin)} onLoad={event=>styleTemporalFrame(event.currentTarget)} className="stage-temporal" style={{zoom:temporalZoom/100}} /></div> : <p>The hosted Temporal UI route has not been enabled for this project. Local preview connects this tab to Temporal OSS.</p>)}
