@@ -78,6 +78,7 @@ async def test_people_see_and_control_only_their_own_sessions(api):
             bob.get(f"/api/agent-interface/{session_id}"),
             bob.get("/api/attach", params={"session_id": session_id}),
             bob.post(f"/api/sessions/{session_id}/close"),
+            bob.post(f"/api/sessions/{session_id}/finish"),
             bob.post("/api/messages", json={"session_id": session_id, "message": "hi"}),
             bob.post("/api/chat", json={"session_id": session_id, "message": "hi"}),
             bob.post(
