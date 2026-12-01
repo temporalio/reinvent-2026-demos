@@ -1,11 +1,10 @@
 import {useEffect,useState} from 'react'
 import catalog from './catalog.json'
-import {STATION_IDS} from './stationControl'
-type DailyCount={date:string;demo:string;station:string;opens:number}
-type Report={timezone:string;daily_counts:DailyCount[];total:number;first_open:string|null;last_open:string|null;counts:{demo:string;station:string;opens:number}[]}
+import {USAGE_STATIONS,reportingDate,usageRows,demoTotal,dailyUsageCsv,totalUsageCsv,csvDownload,type UsageReport} from './usageReport'
 export function DemoUsageReport(){
- const [day,setDay]=useState('')
- const [report,setReport]=useState<Report|null>(null),[error,setError]=useState('')
+ const [scope,setScope]=useState<'all'|'day'>('all')
+ const [selectedDay,setSelectedDay]=useState('')
+ const [report,setReport]=useState<UsageReport|null>(null),[error,setError]=useState('')
  useEffect(()=>{
   const abort=new AbortController()
   async function load(){try{
@@ -16,12 +15,26 @@ export function DemoUsageReport(){
   void load();const timer=setInterval(()=>void load(),15000)
   return()=>{abort.abort();clearInterval(timer)}
  },[])
- const rows=day?report?.daily_counts?.filter(row=>row.date===day)??[]:report?.counts??[]
+ const today=reportingDate()
+ const day=scope==='day'?(selectedDay||today):''
+ const rows=report?usageRows(report,day):[]
  const total=rows.reduce((sum,row)=>sum+row.opens,0)
- const days=[...new Set(report?.daily_counts?.map(row=>row.date)??[])].sort().reverse()
- const count=(demo:string,station?:string)=>rows.filter(row=>row.demo===demo&&(!station||row.station===station)).reduce((total,row)=>total+row.opens,0)??0
+ const days=[...new Set([today,...report?.daily_counts?.map(row=>row.date)??[]])].sort().reverse()
+ const count=(demo:string,station?:string)=>demoTotal(rows,demo,station)
  return <section className="control-card"><h3>Demo usage</h3><p>Counts demo opens, including repeat visits. These are not completed runs or unique visitors. Offline booths sync when they reconnect to this laptop.</p>
  {error&&<p role="alert">{error}{report?' Showing the last loaded totals.':''}</p>}
- {report?<><label>Reporting day (Las Vegas time)<select value={day} onChange={event=>setDay(event.target.value)}><option value="">All time</option>{days.map(date=><option key={date} value={date}>{date}</option>)}</select></label><p><strong>{total.toLocaleString()} opens{day?' on '+day:' · all time'}</strong></p><div className="usage-table-scroll"><table className="usage-table"><caption>Demo opens by booth station</caption><thead><tr><th scope="col">Demo</th><th scope="col">Total</th>{STATION_IDS.map(id=><th scope="col" key={id}>Booth {id}</th>)}</tr></thead><tbody>{catalog.map(demo=><tr key={demo.id}><th scope="row">{demo.title}</th><td>{count(demo.id)}</td>{STATION_IDS.map(id=><td key={id}>{count(demo.id,id)}</td>)}</tr>)}</tbody><tfoot><tr><th scope="row">All demos</th><td>{total}</td>{STATION_IDS.map(id=><td key={id}>{rows.filter(row=>row.station===id).reduce((total,row)=>total+row.opens,0)}</td>)}</tr></tfoot></table></div><p><a href="/control-api/usage.csv" download>All-time totals CSV</a> · <a href="/control-api/usage-daily.csv" download>Daily totals CSV</a> · <a href="/control-api/usage-opens.csv" download>Timestamped opens CSV</a></p>{report.first_open&&<p>First recorded open: {new Date(report.first_open).toLocaleString()}</p>}</>:!error&&<p role="status">Loading usage totals…</p>}
+ {report?<>
+  <div className="usage-scopes" role="group" aria-label="Usage reporting period">
+   <button type="button" aria-pressed={scope==='all'} onClick={()=>setScope('all')}>All counts</button>
+   <button type="button" aria-pressed={scope==='day'&&!selectedDay} onClick={()=>{setSelectedDay('');setScope('day')}}>Today's demos</button>
+  </div>
+  {scope==='day'&&<label>Reporting date (Las Vegas time)<select value={selectedDay||today} onChange={event=>setSelectedDay(event.target.value===today?'':event.target.value)}>{days.map(date=><option key={date} value={date}>{date}{date===today?' (today)':''}</option>)}</select></label>}
+  <p><strong>{total.toLocaleString()} opens{day?' on '+day:' · all recorded dates'}</strong></p>
+  <div className="usage-table-scroll"><table className="usage-table"><caption>Demo opens by booth station{day?' · '+day:' · all recorded dates'}</caption><thead><tr><th scope="col">Demo</th><th scope="col">Total</th>{USAGE_STATIONS.map(id=><th scope="col" key={id}>Booth {id}</th>)}</tr></thead><tbody>{catalog.map(demo=><tr key={demo.id}><th scope="row">{demo.title}</th><td>{count(demo.id)}</td>{USAGE_STATIONS.map(id=><td key={id}>{count(demo.id,id)}</td>)}</tr>)}</tbody><tfoot><tr><th scope="row">All demos</th><td>{total}</td>{USAGE_STATIONS.map(id=><td key={id}>{rows.filter(row=>row.station===id).reduce((sum,row)=>sum+row.opens,0)}</td>)}</tr></tfoot></table></div>
+  <p><a href={csvDownload(dailyUsageCsv(report,catalog,day))} download={day?`demo-usage-${day}.csv`:'demo-usage-by-date.csv'}>{day?'Download this date as CSV':'Download all dates as CSV'}</a>{!day&&<> · <a href={csvDownload(totalUsageCsv(report,catalog))} download="demo-usage-totals.csv">All-time summary CSV</a></>}</p>
+  <p>CSV downloads use the displayed snapshot. Dates use Las Vegas time. Each dated row is one demo's total for that day, with separate booth columns.</p>
+  <p><a href="/control-api/usage-opens.csv" download>Timestamped opens CSV (latest data)</a></p>
+  {report.first_open&&<p>First recorded open: {new Date(report.first_open).toLocaleString('en-US',{timeZone:report.timezone})} (Las Vegas time)</p>}
+ </>:!error&&<p role="status">Loading usage totals…</p>}
  <p>Saved on this laptop in <code>~/riv/demo-usage/</code>: <code>demo-usage.csv</code> (totals), <code>demo-usage-daily.csv</code> (daily totals by demo and booth, Las Vegas time), <code>demo-opens.csv</code> (individual opens with UTC timestamps), and the permanent SQLite database. No automatic expiry. Recording begins after each booth is updated.</p></section>
 }
