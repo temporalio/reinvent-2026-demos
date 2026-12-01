@@ -80,6 +80,14 @@
     }
   },(error:Error)=>loadError=error.message);
 
+  function openConsole() {
+    const target=new URL('console/',location.href);
+    const current=new URL(location.href).searchParams;
+    for(const key of ['booth','sharedStage','station','persona']){const value=current.get(key);if(value)target.searchParams.set(key,value);}
+    if(sessionId)target.searchParams.set('s',sessionId);
+    location.assign(target.href);
+  }
+
   const workflowLink=$derived(view&&sessionId?`${view.temporal_ui_url}/workflows/${encodeURIComponent(sessionId)}`+(runId?`/${encodeURIComponent(runId)}/timeline`:''):null);
 </script>
 
@@ -89,6 +97,7 @@
     <div class="brand"><img src={logo} alt="Temporal" width="132" height="34"/><div><p class="eyebrow">Agent Harness · Human in the loop</p><h1 class="title">Ziggy, a durable travel agent</h1></div></div>
     <nav class="links" aria-label="Views">
       <button class="button secondary" onclick={()=>void allTrips()} disabled={creating!==null||finishing}>All trips</button>
+      <button type="button" class="button secondary" data-booth-harness-console onclick={openConsole} disabled={finishing}>Harness console</button>
       <!-- A button, not a link, so a kiosk shows no URL under a finger; the booth routes data-booth-href. -->
       {#if workflowLink}<button type="button" data-booth-workflow="true" class="button secondary" data-booth-href={workflowLink} onclick={()=>window.open(workflowLink,'_blank','noreferrer')}>View workflow</button>{/if}
       {#if !motion.reduced}<button class="button secondary" aria-pressed={motion.paused} onclick={toggleMotion}>{motion.paused?'Play motion':'Pause motion'}</button>{/if}
@@ -96,7 +105,6 @@
     </nav>
       {#if sessionId&&!current?.closed&&!preview}<button class="button primary" type="button" onclick={()=>void endTrip()} disabled={finishing}>{finishing?'Ending trip…':'Pretend the Trip is Over'}</button>{/if}
   </header>
-  <p class="harness-console-note">In a production system you could view the Harness Console for information and debugging.</p>
   {#if previewNotice}<aside class="card booth-native-notice" role="status">{previewNotice}</aside>{/if}
   {#if finishNotice}<p class="card" role="status">{finishNotice}</p>{/if}
   {#if loadError}<div class="card failure" role="alert">{loadError}</div>{/if}
@@ -123,9 +131,8 @@
         <p class="muted">Choose a trip to review or continue, or start a new one. Showing up to 50 recent trips on this station.</p>
         <div class="trip-list" aria-label="Trips on this station">
           {#each trips as trip (trip.workflow_id)}
-            <button class="trip-summary" onclick={()=>{firstMessage=null;show(trip.workflow_id,trip.run_id??null)}}>
+            <button class="trip-summary" title={trip.closed?'Ended trip · review':'Open trip · continue'} onclick={()=>{firstMessage=null;show(trip.workflow_id,trip.run_id??null)}}>
               <strong>{trip.plan?.traveler_name??'Earlier trip'}</strong><span>{trip.plan?.origin_city??'Travel conversation'}{trip.plan?.destination_city?` → ${trip.plan.destination_city}`:''}</span>
-              <small>{new Date(trip.created_at*1000).toLocaleString()} · {trip.closed?'Ended / review':'Open / continue'}</small>
             </button>
           {:else}<p class="muted">{view?'No trips yet on this station.':'Loading trips…'}</p>{/each}
         </div>
@@ -134,7 +141,3 @@
     </main>
   {/if}
 </div>
-
-<style>
-  .harness-console-note { margin:.25rem 0 .75rem; color:var(--text-muted,#aaa); font-size:.85rem; }
-</style>

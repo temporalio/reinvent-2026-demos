@@ -458,3 +458,13 @@ html[data-shared-stage=true][data-demo=agentic-sdlc] .change-grid :is(td,th) {ov
 html[data-shared-stage=true][data-demo=agentic-sdlc] .run-grid>.card {flex:none;min-height:18rem;overflow:visible;}
 html[data-shared-stage=true][data-demo=agentic-sdlc] .agent-grid {max-height:32rem;}
 html[data-shared-stage=true][data-demo=agentic-sdlc] .presenter-bar .run-picker {height:auto;min-height:3rem;text-overflow:ellipsis;white-space:nowrap;}
+
+/* Keep older hosted Travel Agent builds usable until their own app rolls out. */
+html[data-booth=true][data-demo=travel-agent] .trip-list {display:block;min-height:0;overflow:auto;}
+html[data-booth=true][data-demo=travel-agent] .trip-summary {display:block;box-sizing:border-box;flex:none;width:100%;min-width:0;height:auto;max-height:none;min-height:72px;padding:.75rem;text-align:left;white-space:normal;overflow-wrap:anywhere;font:400 .9rem/1.35 var(--font-sans,system-ui);}
+html[data-booth=true][data-demo=travel-agent] .trip-summary+.trip-summary {margin-top:.65rem;}
+html[data-booth=true][data-demo=travel-agent] .trip-summary>strong,
+html[data-booth=true][data-demo=travel-agent] .trip-summary>span {display:block;min-width:0;line-height:inherit;white-space:normal;overflow-wrap:anywhere;}
+html[data-booth=true][data-demo=travel-agent] .trip-summary>span {margin-top:.35rem;}
+html[data-booth=true][data-demo=travel-agent] .trip-summary>small,
+html[data-booth=true][data-demo=travel-agent] .harness-console-note {display:none;}

@@ -179,6 +179,26 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
   window.addEventListener('resize',scheduleFit)
   window.addEventListener('load',scheduleFit)
   document.fonts?.ready.then(scheduleFit)
+  // Restore the console in older hosted builds too, without opening a kiosk tab.
+  function restoreTravelConsole() {
+    if(document.documentElement.dataset.demo!=='travel-agent' || location.pathname!=='/travel-agent/')return
+    const nav=document.querySelector('.topbar .links')
+    if(!nav || nav.querySelector('[data-booth-harness-console]') || [...nav.querySelectorAll('a,button')].some(item=>item.textContent.trim()==='Harness console'))return
+    const button=document.createElement('button')
+    button.type='button';button.className='button secondary';button.textContent='Harness console'
+    button.setAttribute('data-booth-harness-console','')
+    button.addEventListener('click',()=>{
+      const target=new URL('/travel-agent/console/',location.origin)
+      const current=new URL(location.href).searchParams
+      for(const key of ['booth','sharedStage','station','persona']){
+        const value=current.get(key)||frameParams.get(key)
+        if(value)target.searchParams.set(key,value)
+      }
+      const session=current.get('s');if(session)target.searchParams.set('s',session)
+      location.assign(target.href)
+    })
+    nav.append(button)
+  }
   function observe() {
     document.addEventListener('click', event => {
       const anchor = event.target instanceof Element ? event.target.closest(LINKS) : null
@@ -201,8 +221,9 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
     },true)
     new MutationObserver(records=>{
       if(records.every(record=>record.type==='attributes' && record.target===document.body))return
-      publishWorkflow();scheduleFit()
+      restoreTravelConsole();publishWorkflow();scheduleFit()
     }).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['href','data-booth-href','open','class','style']})
+    restoreTravelConsole()
     publishWorkflow()
     scheduleFit()
     void runtimeReady.then(publishWorkflow)
