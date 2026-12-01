@@ -108,17 +108,18 @@ export function BackstagePanel({
             {workflowId}
           </span>
           {/* Inert rather than absent until the server supplies the URL, so the
-              control doesn't appear and disappear mid-demo. */}
-          <a
+              control doesn't appear and disappear mid-demo. A button, not a link, so a
+              kiosk shows no URL under a finger; the booth routes data-booth-href. */}
+          <button
+            type="button"
             className="button secondary green small"
-            data-booth-workflow="true" href={executionUrl || undefined}
-            aria-disabled={executionUrl ? undefined : true}
-            target={executionUrl ? "_blank" : undefined}
-            rel="noopener"
+            data-booth-workflow="true" data-booth-href={executionUrl || undefined}
+            onClick={() => executionUrl && window.open(executionUrl, "_blank", "noopener")}
+            disabled={!executionUrl}
             title={executionUrl ? "Open this execution in the Temporal UI" : "Available once the Workflow has started"}
           >
             Open execution &#8599;
-          </a>
+          </button>
         </div>
       ) : null}
     </section>

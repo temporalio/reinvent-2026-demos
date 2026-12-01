@@ -212,3 +212,31 @@ def test_idle_sessions_are_dropped_when_a_new_one_starts(temporal, monkeypatch):
     assert alices_id not in sessions._sessions
     assert sessions.transfer_for_workflow(started["workflow_id"]) is None
     assert alice.get(f"/api/transfers/{started['transfer_id']}").status_code == 404
+
+
+@pytest.mark.parametrize("amount", [0, -1, "NaN", "Infinity", 5000.01])
+def test_invalid_or_overdrawn_amount_never_starts_temporal(temporal, amount):
+    response = browser().post("/api/transfers", json={**TRANSFER, "amount": amount})
+    assert response.status_code == 422
+    assert temporal.started == []
+
+
+@pytest.mark.parametrize("source,balance", [("ACC-001", 5000), ("ACC-002", 25000)])
+def test_exact_available_balance_is_allowed_but_an_extra_cent_is_not(temporal, source, balance):
+    client = browser()
+    transfer = {**TRANSFER, "from_account": source, "to_account": "ACC-003"}
+    assert client.post("/api/transfers", json={**transfer, "amount": balance}).status_code == 200
+    assert client.post("/api/transfers", json={**transfer, "amount": balance + 0.01}).status_code == 422
+    assert len(temporal.started) == 1
+
+
+def test_invalid_destination_demo_still_reaches_its_workflow(temporal):
+    response = browser().post("/api/transfers", json={**TRANSFER, "to_account": "ACC-999"})
+    assert response.status_code == 200
+    assert len(temporal.started) == 1
+
+
+def test_unknown_source_is_rejected_before_temporal(temporal):
+    response = browser().post("/api/transfers", json={**TRANSFER, "from_account": "unknown"})
+    assert response.status_code == 422
+    assert temporal.started == []

@@ -30,6 +30,44 @@ class UsageTests(unittest.TestCase):
                 usage.record('1', [{**EVENT, 'demo':'loan'}], 1800000000)
             self.assertEqual(usage.report()['total'], 2)
 
+    def test_daily_totals_use_open_time_in_las_vegas_and_backfill_existing_receipts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            usage = Usage(directory)
+            events = [
+                {**EVENT, 'id':'1'*32, 'opened_at':'2026-12-01T00:15:00.000Z'},
+                {**EVENT, 'id':'2'*32, 'opened_at':'2026-12-01T07:59:59.999Z'},
+                {**EVENT, 'id':'3'*32, 'opened_at':'2026-12-01T08:00:00.000Z'},
+            ]
+            usage.record('1', events, 1800000000)
+            usage.record('4', [events[0]], 1800000000)
+            usage.record('1', events, 1800000100)
+            report = usage.report()
+            self.assertEqual(report['total'], 4)
+            self.assertEqual(report['timezone'], 'America/Los_Angeles')
+            self.assertEqual(report['daily_counts'], [
+                {'date':'2026-11-30','demo':'photo-booth','station':'1','opens':2},
+                {'date':'2026-11-30','demo':'photo-booth','station':'4','opens':1},
+                {'date':'2026-12-01','demo':'photo-booth','station':'1','opens':1},
+            ])
+            rows = list(csv.DictReader(io.StringIO(usage.daily_csv())))
+            self.assertEqual([(r['date'],r['total'],r['station_1'],r['station_4']) for r in rows],
+                             [('2026-11-30','3','2','1'),('2026-12-01','1','1','0')])
+            target = Path(directory)/'demo-usage-daily.csv'
+            target.unlink()
+            usage = Usage(directory)
+            usage.record('1', [], 1800000200)
+            self.assertEqual(target.read_text().splitlines(), usage.daily_csv().splitlines())
+
+    def test_daily_grouping_handles_daylight_saving_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            usage = Usage(directory)
+            usage.record('2', [
+                {**EVENT,'id':'1'*32,'opened_at':'2026-07-01T06:59:59.000Z'},
+                {**EVENT,'id':'2'*32,'opened_at':'2026-07-01T07:00:00.000Z'},
+            ], 1800000000)
+            self.assertEqual([row['date'] for row in usage.report()['daily_counts']],
+                             ['2026-06-30','2026-07-01'])
+
     def test_export_failure_retries_without_duplicate_count(self):
         with tempfile.TemporaryDirectory() as directory:
             usage = Usage(directory)
@@ -70,6 +108,8 @@ class UsageHttpTests(unittest.TestCase):
         self.server.machines = Machines(Path(self.temp.name) / 'machines')
         self.server.machines.usage.record('4', [EVENT], self.clock())
         self.assertEqual(self.request('GET','/control-api/usage')[0],401)
+        for route in ('usage-daily.csv','usage-opens.csv'):
+            self.assertEqual(self.request('GET','/control-api/'+route)[0],401)
         cookie=self.login()
         self.assertEqual(self.request('GET','/control-api/usage',cookie=cookie)[1]['total'],1)
         self.assertEqual(self.request('GET','/control-api/usage',cookie=cookie,headers={'X-Booth-Read-Only':'1'})[0],401)
@@ -80,3 +120,15 @@ class UsageHttpTests(unittest.TestCase):
         self.assertEqual(response.status,200)
         self.assertIn('photo-booth,1,0,0,0,1',response.read().decode())
         connection.close()
+        for route, filename, expected in (
+            ('usage-daily.csv','demo-usage-daily.csv','2026-11-30,America/Los_Angeles,photo-booth,1,0,0,0,1'),
+            ('usage-opens.csv','demo-opens.csv',EVENT['opened_at']),
+        ):
+            connection=http.client.HTTPConnection('127.0.0.1',self.port)
+            connection.request('GET','/control-api/'+route,headers={'Cookie':cookie})
+            response=connection.getresponse()
+            self.assertEqual(response.status,200)
+            self.assertIn(filename,response.getheader('Content-Disposition'))
+            self.assertIn(expected,response.read().decode())
+            connection.close()
+            self.assertEqual(self.request('GET','/control-api/'+route,cookie=cookie,headers={'X-Booth-Read-Only':'1'})[0],401)

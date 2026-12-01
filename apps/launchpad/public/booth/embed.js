@@ -61,8 +61,14 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
     destination.hash=url.hash
     return destination.href
   }
+  // Visitor-facing controls are buttons carrying their destination in data-booth-href, so
+  // Chrome never shows a URL bubble under a finger. They follow the same rules as links.
+  const LINKS='a[href],[data-booth-href]'
+  function linkHref(element) {
+    return element.getAttribute?.('data-booth-href') ?? element.href
+  }
   function publishWorkflow() {
-    const links = [...document.querySelectorAll('a[href]')].filter(anchor=>URL.canParse(anchor.href,location.href)).map(anchor => ({anchor,url:new URL(anchor.href, location.href)}))
+    const links = [...document.querySelectorAll(LINKS)].filter(anchor=>URL.canParse(linkHref(anchor),location.href)).map(anchor => ({anchor,url:new URL(linkHref(anchor), location.href)}))
     for(const {anchor,url} of links){
       if(!isTemporalLink(url,anchor.hasAttribute('data-booth-workflow')))continue
       anchor.removeAttribute('target')
@@ -175,9 +181,9 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
   document.fonts?.ready.then(scheduleFit)
   function observe() {
     document.addEventListener('click', event => {
-      const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
-      if(!anchor || parent === window || !URL.canParse(anchor.href,location.href)) return
-      const destination = new URL(anchor.href,location.href)
+      const anchor = event.target instanceof Element ? event.target.closest(LINKS) : null
+      if(!anchor || parent === window || !URL.canParse(linkHref(anchor),location.href)) return
+      const destination = new URL(linkHref(anchor),location.href)
       const marked=anchor.hasAttribute('data-booth-workflow')
       if(isTemporalLink(destination,marked)) {
         event.preventDefault()
@@ -196,7 +202,7 @@ if (boothParams.get('booth') === '1' || parentBoothFrame) {
     new MutationObserver(records=>{
       if(records.every(record=>record.type==='attributes' && record.target===document.body))return
       publishWorkflow();scheduleFit()
-    }).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['href','open','class','style']})
+    }).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['href','data-booth-href','open','class','style']})
     publishWorkflow()
     scheduleFit()
     void runtimeReady.then(publishWorkflow)

@@ -8,6 +8,9 @@ import re
 import sqlite3
 import threading
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+USAGE_TIMEZONE = "America/Los_Angeles"
 
 
 class Usage:
@@ -46,9 +49,10 @@ class Usage:
                         self.export_pending = True
                     db.execute('INSERT OR IGNORE INTO opens VALUES (?,?,?,?,?)', row)
             # Retry failed exports on the next poll, including empty polls.
-            if self.export_pending or not (self.directory / 'demo-usage.csv').exists() or not (self.directory / 'demo-opens.csv').exists():
+            if self.export_pending or not (self.directory / 'demo-usage.csv').exists() or not (self.directory / 'demo-opens.csv').exists() or not (self.directory / 'demo-usage-daily.csv').exists():
                 self._write('demo-usage.csv', self.csv(db, summary=True))
                 self._write('demo-opens.csv', self.csv(db, summary=False))
+                self._write('demo-usage-daily.csv', self.daily_csv(db))
                 self.export_pending = False
         return [event['id'] for event in events]
 
@@ -61,12 +65,40 @@ class Usage:
             os.fsync(stream.fileno())
         temporary.replace(target)
 
+    def daily_counts(self, db):
+        counts = {}
+        zone = ZoneInfo(USAGE_TIMEZONE)
+        for demo, station, opened in db.execute('SELECT demo,station,opened_at FROM opens'):
+            day = datetime.fromisoformat(opened.replace('Z', '+00:00')).astimezone(zone).date().isoformat()
+            key = (day, demo, station)
+            counts[key] = counts.get(key, 0) + 1
+        return [{'date': day, 'demo': demo, 'station': station, 'opens': count}
+                for (day, demo, station), count in sorted(counts.items())]
+
+    def daily_csv(self, db=None):
+        if db is None:
+            with self.lock, closing(sqlite3.connect(self.filename)) as connection:
+                return self.daily_csv(connection)
+        counts = self.daily_counts(db)
+        grouped = {}
+        for row in counts:
+            values = grouped.setdefault((row['date'], row['demo']), [0, 0, 0, 0])
+            values[int(row['station'])-1] += row['opens']
+        stream = io.StringIO(newline='')
+        writer = csv.writer(stream)
+        writer.writerow(['date', 'timezone', 'demo', 'total', 'station_1', 'station_2', 'station_3', 'station_4'])
+        for (day, demo), values in sorted(grouped.items()):
+            writer.writerow([day, USAGE_TIMEZONE, demo, sum(values), *values])
+        return stream.getvalue()
+
     def report(self):
         with self.lock, closing(sqlite3.connect(self.filename)) as db:
             rows = db.execute('SELECT demo,station,COUNT(*) FROM opens GROUP BY demo,station ORDER BY demo,station').fetchall()
             first, last = db.execute('SELECT MIN(opened_at),MAX(opened_at) FROM opens').fetchone()
+            daily = self.daily_counts(db)
         return {'counts': [{'demo': demo, 'station': station, 'opens': count} for demo, station, count in rows],
-                'total': sum(row[2] for row in rows), 'first_open': first, 'last_open': last}
+                'total': sum(row[2] for row in rows), 'first_open': first, 'last_open': last,
+                'timezone': USAGE_TIMEZONE, 'daily_counts': daily}
 
     def csv(self, db=None, *, summary=True):
         if db is None:

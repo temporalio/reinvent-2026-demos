@@ -2,10 +2,11 @@ import {useSyncExternalStore} from 'react'
 import catalog from './catalog.json'
 
 export type StationId = '1' | '2' | '3' | '4'
+export type NavigationPosition = 'top' | 'bottom'
 export type NetworkMode = 'online' | 'offline'
 export type DisplaySettings = {width:number;height:number;x:number;y:number;zoom:number;temporal_ui_zoom:number}
 export type StationOverrides = {demo_enabled:Record<string,boolean>;demo_hidden?:Record<string,boolean>;network_mode?:NetworkMode}
-export type StationRecord = {label:string;overrides:StationOverrides;display:DisplaySettings;display_overrides:Partial<DisplaySettings>;last_seen:string|null}
+export type StationRecord = {navigation_position?:NavigationPosition;navigation_generation?:number;label:string;overrides:StationOverrides;display:DisplaySettings;display_overrides:Partial<DisplaySettings>;last_seen:string|null}
 export type ControlState = {
   revision:number
   iframe_defaults?:DisplaySettings
@@ -19,16 +20,18 @@ export type ControlState = {
 }
 export type GlobalPatch = {flight_hidden_entries?:Record<string,boolean|null>;demo_enabled?:Record<string,boolean|null>;demo_hidden?:Record<string,boolean|null>;network_mode?:NetworkMode;display?:Partial<DisplaySettings>}
 export type StationPatch = {
+  navigation_position?:NavigationPosition
   label?:string
   overrides?:{demo_enabled?:Record<string,boolean|null>;demo_hidden?:Record<string,boolean|null>;network_mode?:NetworkMode|null}
   display?:{[K in keyof DisplaySettings]?:number|null}
 }
-export type EffectiveStationSettings = {label:string;demo_enabled:Record<string,boolean>;demo_hidden?:Record<string,boolean>;network_mode:NetworkMode;display:DisplaySettings}
+export type EffectiveStationSettings = {navigation_position:NavigationPosition;label:string;demo_enabled:Record<string,boolean>;demo_hidden?:Record<string,boolean>;network_mode:NetworkMode;display:DisplaySettings}
 export const STATION_IDS: StationId[] = ['1','2','3','4']
 export const DEFAULT_DISPLAY: DisplaySettings = Object.freeze({width:90,height:78,x:0,y:0,zoom:100,temporal_ui_zoom:100})
 export const DISPLAY_LIMITS = {width:[40,100],height:[30,100],zoom:[50,150],temporal_ui_zoom:[70,130],x:[-7680,7680],y:[-7680,7680]} as const
 const CACHE_KEY = 'reinvent-control-cache-v1'
 const FALLBACK_KEY = 'reinvent-control-device-only-v1'
+const LOCAL_NAVIGATION_KEY='reinvent-local-navigation-v1'
 const LOCAL_DISPLAY_KEY='reinvent-local-display-v1'
 const IFRAME_DEFAULTS_KEY='reinvent-iframe-defaults-v1'
 const STATION_KEY = 'reinvent-station-id'
@@ -69,7 +72,8 @@ function decodeState(value:unknown):ControlState {
     if(row.overrides.network_mode!==undefined&&!mode(row.overrides.network_mode))throw new Error('Invalid network mode')
     const inherited=row.display_overrides===undefined?legacyDisplayOverrides(row.display):row.display_overrides
     if(!partialDisplay(inherited))throw new Error('Invalid display overrides')
-    stations[id]={label:row.label,display:{...globalDisplay,...inherited},display_overrides:{...inherited},overrides:{demo_enabled:flags(row.overrides.demo_enabled),demo_hidden:flags(row.overrides.demo_hidden??{}),...(mode(row.overrides.network_mode)?{network_mode:row.overrides.network_mode}:{})},last_seen:typeof row.last_seen==='string'&&Number.isFinite(Date.parse(row.last_seen))?row.last_seen:null}
+    if(row.navigation_position!==undefined && row.navigation_position!=='top' && row.navigation_position!=='bottom')throw new Error('Invalid button row position')
+    stations[id]={navigation_position:row.navigation_position==='top'?'top':'bottom',navigation_generation:Number.isSafeInteger(row.navigation_generation)&&Number(row.navigation_generation)>=0?Number(row.navigation_generation):0,label:row.label,display:{...globalDisplay,...inherited},display_overrides:{...inherited},overrides:{demo_enabled:flags(row.overrides.demo_enabled),demo_hidden:flags(row.overrides.demo_hidden??{}),...(mode(row.overrides.network_mode)?{network_mode:row.overrides.network_mode}:{})},last_seen:typeof row.last_seen==='string'&&Number.isFinite(Date.parse(row.last_seen))?row.last_seen:null}
   }
   const extras:Pick<ControlState,'iframe_defaults'|'display_generations'|'display_previews'>={}
   if(value.iframe_defaults!==undefined){if(!display(value.iframe_defaults))throw new Error('Invalid controller defaults');extras.iframe_defaults={...DEFAULT_DISPLAY,...value.iframe_defaults}}
@@ -109,6 +113,25 @@ type LocalDisplay={display:DisplaySettings;generation:number}
 const localDisplays:Partial<Record<StationId,LocalDisplay>>={}
 const storedDisplays=readStorage(LOCAL_DISPLAY_KEY)
 if(isRecord(storedDisplays))for(const id of STATION_IDS){const row=storedDisplays[id];if(isRecord(row)&&display(row.display)&&Number.isSafeInteger(row.generation))localDisplays[id]={display:{...DEFAULT_DISPLAY,...row.display},generation:Number(row.generation)}}
+
+type LocalNavigation={position:NavigationPosition;generation:number}
+const localNavigations:Partial<Record<StationId,LocalNavigation>>={}
+const storedNavigation=readStorage(LOCAL_NAVIGATION_KEY)
+if(isRecord(storedNavigation))for(const id of STATION_IDS){
+  const row=storedNavigation[id]
+  if(isRecord(row)&&(row.position==='top'||row.position==='bottom')&&Number.isSafeInteger(row.generation)&&Number(row.generation)>=0)localNavigations[id]={position:row.position,generation:Number(row.generation)}
+}
+function localNavigationFor(state:ControlState,id:StationId):NavigationPosition {
+  const row=localNavigations[id]
+  return row?.generation===(state.stations[id].navigation_generation??0)?row.position:state.stations[id].navigation_position??'bottom'
+}
+function saveLocalNavigation(position:NavigationPosition){
+  if(position!=='top'&&position!=='bottom')throw new Error('Invalid button row position.')
+  const next={...localNavigations,[snapshot.stationId]:{position,generation:baseState.stations[snapshot.stationId].navigation_generation??0}}
+  try{if(!browser)throw Error();window.localStorage.setItem(LOCAL_NAVIGATION_KEY,JSON.stringify(next))}catch{throw new Error('Browser storage is unavailable. Button row position could not be kept locally.')}
+  Object.assign(localNavigations,next)
+  publish()
+}
 
 function patchStation(row:StationRecord,patch:StationPatch):StationRecord {
   const inherited={...row.display_overrides}
@@ -150,6 +173,8 @@ function acceptState(state:ControlState,token:number){
   clearStorage(FALLBACK_KEY)
   for(const id of STATION_IDS)if(localDisplays[id]&&localDisplays[id].generation!==(state.display_generations?.[id]??0))delete localDisplays[id]
   storeStorage(LOCAL_DISPLAY_KEY,localDisplays)
+  for(const id of STATION_IDS)if(localNavigations[id]&&localNavigations[id].generation!==(state.stations[id].navigation_generation??0))delete localNavigations[id]
+  storeStorage(LOCAL_NAVIGATION_KEY,localNavigations)
   if(state.iframe_defaults)storeStorage(IFRAME_DEFAULTS_KEY,state.iframe_defaults)
   const {display_previews:_temporary,...durable}=state
   storeStorage(CACHE_KEY,{...durable,authenticated:false})
@@ -261,18 +286,18 @@ function localDisplayFor(state:ControlState,id:StationId){return localDisplays[i
 
 export function resolveStationSettings(state:ControlState,id:StationId):EffectiveStationSettings {
   const row=state.stations[id]
-  return {label:row.label,display:{...DEFAULT_DISPLAY,...state.global.display,...(row.display_overrides??legacyDisplayOverrides(row.display))},network_mode:row.overrides.network_mode??state.global.network_mode,demo_enabled:Object.fromEntries(catalog.map(demo=>[demo.id,row.overrides.demo_enabled[demo.id]??state.global.demo_enabled[demo.id]??true])),demo_hidden:Object.fromEntries(catalog.map(demo=>[demo.id,row.overrides.demo_hidden?.[demo.id]??state.global.demo_hidden?.[demo.id]??false]))}
+  return {navigation_position:row.navigation_position??'bottom',label:row.label,display:{...DEFAULT_DISPLAY,...state.global.display,...(row.display_overrides??legacyDisplayOverrides(row.display))},network_mode:row.overrides.network_mode??state.global.network_mode,demo_enabled:Object.fromEntries(catalog.map(demo=>[demo.id,row.overrides.demo_enabled[demo.id]??state.global.demo_enabled[demo.id]??true])),demo_hidden:Object.fromEntries(catalog.map(demo=>[demo.id,row.overrides.demo_hidden?.[demo.id]??state.global.demo_hidden?.[demo.id]??false]))}
 }
 export function useStationControl(){
   const current=useSyncExternalStore(subscribe,()=>snapshot,()=>serverSnapshot)
   const resolved=resolveStationSettings(current.state,current.stationId)
-  const effective={...resolved,display:current.source==='hub'&&current.state.display_previews?.[current.stationId]||localDisplayFor(current.state,current.stationId)}
+  const effective={...resolved,navigation_position:localNavigationFor(current.state,current.stationId),display:current.source==='hub'&&current.state.display_previews?.[current.stationId]||localDisplayFor(current.state,current.stationId)}
   const params=browser?new URLSearchParams(window.location.search):new URLSearchParams()
   const isController=browser&&window.location.pathname==='/config'&&!params.has('station')&&params.get('managed')!=='1'&&!current.state.device_read_only
   return {...current,isController,station:current.stationId,effective,settings:effective,status:current.source==='hub'?'online' as const:current.source,reachable:current.source==='hub',authenticated:!pendingLogout&&current.source==='hub'&&current.state.authenticated,setStationId,refresh,login,logout,
     saveGlobal:(settings:GlobalPatch,revision:number,defaults?:DisplaySettings,commitDisplay=true)=>write('/global',{revision,settings,commit_display:commitDisplay,...(defaults?{iframe_defaults:defaults}:{})},'PATCH'),
     saveStation:(id:StationId,patch:StationPatch,revision:number,defaults?:DisplaySettings,commitDisplay=true)=>write('/stations/'+id,{revision,...patch,commit_display:commitDisplay,...(defaults?{iframe_defaults:defaults}:{})},'PATCH'),
     previewDisplay:(body:{target:'global'|StationId;editor:string;sequence:number;display:DisplaySettings|null;revision:number})=>call('/display-preview',{method:'POST',body:JSON.stringify(body)}),
-    saveLocalDisplay,loadIframeDefaults,
+    saveLocalDisplay,saveLocalNavigation,loadIframeDefaults,
     saveDeviceFallback,clearDeviceFallback}
 }

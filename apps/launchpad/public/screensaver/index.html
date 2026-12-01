@@ -214,7 +214,7 @@
 
     <header class="header">
       <div class="header-row">
-        <img class="logo" id="whiteboard-launch" src="art/temporal-logo.svg" alt="Temporal" role="button" tabindex="0" aria-label="Open whiteboard">
+        <img class="logo" src="art/temporal-logo.svg" alt="Temporal">
         <img class="rule" src="art/header-rule.svg" alt="">
       </div>
       <h1 class="title">
@@ -679,21 +679,9 @@
       if (event.detail === 0 && shown) window.boothLaunchDemo(shown);
     });
 
-    const whiteboardLaunch = document.getElementById("whiteboard-launch");
-    whiteboardLaunch.addEventListener("click", event => {
-      event.preventDefault();
-      event.stopPropagation();
-      window.boothOpenWhiteboard();
-    });
-    whiteboardLaunch.addEventListener("keydown", event => {
-      if(event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      window.boothOpenWhiteboard();
-    });
-
     // Background taps start Crew; planet cards launch their selected demo.
     addEventListener("pointerdown", e => {
-      if (e.target.closest(".planet, .card-overview, #whiteboard-launch")) return;
+      if (e.target.closest(".planet, .card-overview")) return;
       window.boothExitScreensaver();
     });
 

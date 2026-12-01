@@ -214,3 +214,63 @@ commit alone does not change that report, including when a container build fails
 Older supervisors report no installed revision until their next successful
 **Update from main & restart**. Update the control laptop as well to see these fields.
 A different hash means an update is available; it does not assert Git ancestry.
+
+
+### Daily usage and source QR codes
+
+Usage receipts already include their original UTC open timestamp and the laptop's
+receipt timestamp. After updating the controller, Mission Control adds a day
+selector and **Daily totals CSV** / **Timestamped opens CSV** downloads. Daily totals
+use Las Vegas dates (`America/Los_Angeles`), including for older receipts and delayed
+offline sync. The laptop saves `~/riv/demo-usage/demo-usage-daily.csv` alongside
+its existing all-time CSV, per-open CSV and permanent database. Counts remain demo
+opens, including repeat visits, rather than completed runs or unique visitors.
+
+Business impact panels have three short outcomes and a QR labeled
+“get the demo on github.” QR assets are bundled locally; scanning opens the source
+on the visitor's phone. Original repository mappings live in
+`apps/launchpad/src/demoSources.json`. Flight Simulator and Photo Booth link to their
+current implementation in this monorepo. Cornelia's video has no Business impact tab.
+
+**Whiteboard** is in the footer between **AI / AWS missions** and **Screensaver**.
+The screensaver logo no longer opens it. The board starts dark and saves after
+strokes rather than during them; drawing stays local to the browser on that Mini.
+This does not change UPDD or the TV driver. Verify physical stylus latency after a
+later staff-controlled rollout.
+
+### Money Transfer amounts
+
+The form shows **Insufficient funds** and blocks review when an amount exceeds the
+selected source account's displayed balance. The API also rejects excessive,
+nonpositive or nonfinite amounts before starting a Workflow. These checks use the
+demo's configured account balances. The intentional invalid-destination scenario
+still reaches its Workflow. A rejected API request stays on the review screen with
+an error message.
+
+
+### Put station buttons at the top
+
+Unlock Ziggy settings on a booth, choose **Button row position → Top of screen**,
+and save on that browser. The choice survives refreshes and hub outages. The
+button row moves below the Temporal header, above the demo area; the bottom
+position remains the default.
+
+From the control laptop's `/config`, select one station, choose **Top of screen**
+or **Bottom of screen**, then **Save settings**. That save supersedes the station's
+local choice, even if you re-save the controller's existing position. Other station
+settings do not clear a local choice. The setting applies on the next poll without
+reloading the running demo or changing its saved zoom and geometry. Existing
+screensaver behavior is unchanged. Update the laptop and stations before using
+this new option. Deployment and running-system restarts remain staff-controlled.
+
+
+### SDLC GitHub links stay in the booth
+
+In the embedded SDLC demo, GitHub links select the existing **See it on GitHub**
+recorded walkthrough in the lower panel. This includes issue, PR, approval,
+Markdown, nested storefront and JavaScript popup links. The upper run stays open.
+GitHub still blocks direct page embedding, so the lower view remains explicitly
+labeled as a recording rather than the current run. SDLC's iframe also blocks new
+browser windows and top-level navigation. This launcher-side fix works with the
+existing hosted SDLC frontend after the launcher is updated. Standalone SDLC
+outside the booth is unchanged. Merge only; deployment stays staff-controlled.

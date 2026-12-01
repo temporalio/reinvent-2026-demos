@@ -1,3 +1,5 @@
+import {sameOriginDocuments} from './sameOriginDocuments.ts'
+
 /** Normalize execution links onto the configured same-origin Temporal proxy. */
 export function workflowTarget(value:string,configuredUi:string,origin:string):string|null {
   try {
@@ -22,14 +24,34 @@ export function isWorkflowLink(value:string,marked:boolean,origin:string):boolea
     const url=new URL(value,origin)
     return marked || (url.origin===origin && url.pathname.startsWith('/_temporal/')) ||
       /^\/(?:_temporal\/[^/]+\/)?namespaces\/[^/]+(?:\/workflows(?:\/|$)|\/?$)/.test(url.pathname) ||
-      url.origin==='https://cloud.temporal.io'
+      url.hostname==='temporal.io' || url.hostname.endsWith('.temporal.io')
   }catch{return marked}
 }
 
 /** Guard an owned demo iframe even if its own scripts request a new tab. */
 export function guardWorkflowLinks(frame:HTMLIFrameElement,configuredUi:string|null,origin:string,onSelect:(url:string|null)=>void):()=>void {
-  const doc=frame.contentDocument,owner=frame.contentWindow
-  if(!doc || !owner)return()=>{}
+  let root:Document|null
+  try{root=frame.contentDocument}catch{return()=>{}}
+  if(!root)return()=>{}
+  const installed=new Map<Document,()=>void>()
+  let stopped=false
+  function scan(){
+    if(stopped||!root)return
+    const reachable=sameOriginDocuments(root)
+    for(const [doc,remove] of installed)if(!reachable.has(doc)){remove();installed.delete(doc)}
+    for(const doc of reachable){
+      const owner=doc.defaultView||(doc===root?frame.contentWindow:null)
+      if(installed.has(doc)||!owner)continue
+      const remove=guardWorkflowDocument(doc,owner,configuredUi,origin,onSelect,scan)
+      doc.addEventListener?.('load',scan,true)
+      installed.set(doc,()=>{remove();doc.removeEventListener?.('load',scan,true)})
+    }
+  }
+  scan()
+  return()=>{stopped=true;for(const remove of installed.values())remove();installed.clear()}
+}
+
+function guardWorkflowDocument(doc:Document,owner:Window,configuredUi:string|null,origin:string,onSelect:(url:string|null)=>void,onChange:()=>void):()=>void {
   function marked(anchor:HTMLAnchorElement){return anchor.hasAttribute('data-booth-workflow') || /\b(?:Temporal UI|Open in Temporal|View workflow|Open execution|Event History)\b/i.test(anchor.textContent||'')}
   function target(event:Event):HTMLAnchorElement|null {
     const anchor=(event.target as Element|null)?.closest?.('a[href]') as HTMLAnchorElement|null
@@ -50,7 +72,7 @@ export function guardWorkflowLinks(frame:HTMLIFrameElement,configuredUi:string|n
     }
   }
   stripTargets()
-  const observer=new MutationObserver(stripTargets)
+  const observer=new MutationObserver(()=>{stripTargets();onChange()})
   observer.observe(doc.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['href','target','data-booth-workflow']})
   owner.addEventListener('click',open);owner.addEventListener('auxclick',open);owner.addEventListener('contextmenu',context)
   return()=>{observer.disconnect();owner.removeEventListener('click',open);owner.removeEventListener('auxclick',open);owner.removeEventListener('contextmenu',context)}

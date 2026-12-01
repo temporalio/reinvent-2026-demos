@@ -1,10 +1,13 @@
-// The standalone demo keeps its external link; booth runs use the lower panel.
+// Temporal UI is a button, not a link, so a kiosk shows no URL under a finger.
+// The standalone demo opens it in a new tab; booth runs use the lower panel.
 (function () {
   "use strict";
-  if (parent === window) return;
   const link = document.getElementById("temporal-link");
   if (!link) return;
-  link.removeAttribute("target");
+  if (parent === window) {
+    link.addEventListener("click", () => { if (link.dataset.boothHref) window.open(link.dataset.boothHref, "_blank", "noopener"); });
+    return;
+  }
   link.textContent = "Temporal UI";
   link.title = "Show workflow in the lower Temporal UI panel";
   const runtime = fetch("/runtime-config.json")
@@ -13,10 +16,11 @@
 
   // Capture before the document-level shared embed handler to route each tap once.
   window.addEventListener("click", async event => {
-    if (!(event.target instanceof Element) || event.target.closest("a") !== link) return;
+    if (!(event.target instanceof Element) || event.target.closest("#temporal-link") !== link) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const execution = new URL(link.href, location.href);
+    if (!link.dataset.boothHref) return;
+    const execution = new URL(link.dataset.boothHref, location.href);
     const config = await runtime;
     try {
       const base = new URL(config.temporalUi, location.origin);

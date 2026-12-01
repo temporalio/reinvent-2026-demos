@@ -96,3 +96,6 @@
 .usage-table{width:100%;border-collapse:collapse;text-align:left}
 .usage-table th,.usage-table td{padding:.65rem;border-bottom:1px solid #777;white-space:nowrap}
 .usage-table caption{text-align:left;margin-bottom:.5rem}
+
+.usage-scopes{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}
+.usage-scopes button[aria-pressed=true]{background:#c8c4ff;color:#141027;border-color:#c8c4ff}

@@ -43,3 +43,10 @@ test('standalone localhost links retain exact execution in the configured lower 
  assert.equal(links('https://booth.example').isTemporalLink(new URL('http://localhost:8233/namespaces/default/workflows/a')),false)
  assert.equal(api.isTemporalLink(new URL('http://user:password@localhost:8233/namespaces/default/workflows/a')),false)
 })
+test('taco failure notifications light the failure path, not the success call',()=>{
+ const {code}=JSON.parse(readFileSync(new URL('../src/tacoExcerpts.json',import.meta.url))).finish
+ const lines=code.split('\n')
+ const [success]=activeCodeLines(code,'notify_customer_success'),[failure]=activeCodeLines(code,'notify_customer_failure')
+ assert.ok(success<failure)
+ assert.match(lines.slice(failure,failure+3).join('\n'),/"success": False/)
+})

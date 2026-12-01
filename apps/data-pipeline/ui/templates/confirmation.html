@@ -4,6 +4,6 @@
   <p class="eyebrow">SHIPMENT DELIVERED</p>
   <h1 id="pipeline-complete-title">Cargo pipeline complete</h1>
   <p>Job <code>{{ job_id }}</code> finished its workflow.</p>
-  <a class="pipeline-button" href="/data-pipeline/?booth=1">Start another shipment ↗</a>
+  <button type="button" class="pipeline-button" onclick="location.assign('/data-pipeline/?booth=1')">Start another shipment</button>
 </section>
 {% endblock %}

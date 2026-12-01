@@ -6,14 +6,15 @@ const source=fs.readFileSync(new URL('../apps/agentcore-research/api/web/static/
 function fixture(base,{standalone=false}={}) {
  const origin='https://booth.example',messages=[],handlers=[]
  class Element {closest(){return link}}
- const link=new Element();Object.assign(link,{href:'https://cloud.temporal.io/namespaces/source-ns/workflows/incident-1/run-2/timeline',target:'_blank',removeAttribute(name){delete this[name]}})
- const window={addEventListener(type,fn,capture){handlers.push({type,fn,capture})}},parent=standalone?window:{postMessage:(...args)=>messages.push(args)}
- vm.runInNewContext(source,{window,parent,document:{getElementById:()=>link},location:{origin,href:origin+'/agentcore-oncall/'},fetch:async()=>({ok:true,json:async()=>({temporalUi:base})}),URL,Element})
- return {link,messages,handlers,async click(){let prevented=false,stopped=false;await handlers[0].fn({target:link,preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true}});return {prevented,stopped}}}
+ const opened=[],linkHandlers=[]
+ const link=new Element();Object.assign(link,{dataset:{boothHref:'https://cloud.temporal.io/namespaces/source-ns/workflows/incident-1/run-2/timeline'},addEventListener(type,fn){linkHandlers.push({type,fn})}})
+ const window={addEventListener(type,fn,capture){handlers.push({type,fn,capture})},open:(...args)=>opened.push(args)},parent=standalone?window:{postMessage:(...args)=>messages.push(args)}
+ vm.runInNewContext(source,{window,parent,open:window.open,document:{getElementById:()=>link},location:{origin,href:origin+'/agentcore-oncall/'},fetch:async()=>({ok:true,json:async()=>({temporalUi:base})}),URL,Element})
+ return {link,messages,handlers,linkHandlers,opened,async click(){let prevented=false,stopped=false;await handlers[0].fn({target:link,preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true}});return {prevented,stopped}}}
 }
-test('AgentCore top link opens the exact run in the lower panel without a new tab',async()=>{
+test('AgentCore top button opens the exact run in the lower panel without a new tab',async()=>{
  const f=fixture('/_temporal/primary/')
- assert.equal(f.link.target,undefined)
+ assert.equal(f.linkHandlers.length,0)
  assert.deepEqual(await f.click(),{prevented:true,stopped:true})
  assert.equal(f.handlers[0].capture,true)
  assert.equal(f.messages.length,1)
@@ -32,7 +33,9 @@ test('external and missing runtime UI routes cannot escape the embedded panel',a
   const f=fixture(base);assert.equal((await f.click()).prevented,true);assert.equal(f.messages.length,0)
  }
 })
-test('standalone demo retains its external Temporal UI link',()=>{
+test('standalone demo opens the Temporal UI in a new tab',()=>{
  const f=fixture('/_temporal/primary/',{standalone:true})
- assert.equal(f.link.target,'_blank');assert.equal(f.handlers.length,0)
+ assert.equal(f.handlers.length,0)
+ f.linkHandlers[0].fn()
+ assert.deepEqual(f.opened,[['https://cloud.temporal.io/namespaces/source-ns/workflows/incident-1/run-2/timeline','_blank','noopener']])
 })

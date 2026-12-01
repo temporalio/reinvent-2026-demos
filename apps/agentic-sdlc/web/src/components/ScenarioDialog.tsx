@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import { api, type Autonomy, type Config, type ModelChoice, type RoleModels, type RunKind } from "../api";
+import { LinkButton } from "./LinkButton";
 
 const PROVIDER_NAME: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", google: "Google" };
 const ROLES: { key: keyof RoleModels; label: string; hint: string }[] = [
@@ -69,9 +70,9 @@ export function ScenarioDialog({ config, onClose, onStarted }: {
           </p>
           <div className="dialog-actions">
             <button className="button secondary ultraviolet" onClick={() => onStarted(ready)}>Close</button>
-            <a className="button primary ultraviolet" href={ready.url} target="_blank" rel="noreferrer" onClick={() => onStarted(ready)}>
+            <LinkButton className="button primary ultraviolet" href={ready.url} onClick={() => onStarted(ready)}>
               Open the pull request on GitHub ↗
-            </a>
+            </LinkButton>
           </div>
         </div>
       </div>
