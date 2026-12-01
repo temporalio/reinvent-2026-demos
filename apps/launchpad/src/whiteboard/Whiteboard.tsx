@@ -47,7 +47,7 @@ export function Whiteboard(){
     }
   },[saver])
   return <div className="whiteboard">
-    <Excalidraw theme={theme} initialData={initialData} name="Booth whiteboard" UIOptions={{canvasActions:{loadScene:false,saveToActiveFile:false,export:false,saveAsImage:false},tools:{image:false}}} onChange={(elements,appState,files)=>{
+    <Excalidraw theme={theme} initialData={initialData} name="Booth whiteboard" UIOptions={{canvasActions:{toggleTheme:true,loadScene:false,saveToActiveFile:false,export:false,saveAsImage:false},tools:{image:false}}} onChange={(elements,appState,files)=>{
       pending.current={elements,appState,files}
       if(appState.theme!==theme)setTheme(appState.theme)
       saver.changed()
