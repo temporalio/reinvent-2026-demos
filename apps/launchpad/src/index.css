@@ -191,3 +191,6 @@ main.station-surface-video { border:0; background:transparent; overflow:hidden; 
 .launchpad-whiteboard .logo-track { animation-play-state:paused; }
 .launchpad > footer { gap:clamp(.25rem,1vw,1rem); }
 .launchpad > footer > button { min-width:0; padding-inline:clamp(.35rem,1.1vw,1rem); }
+
+.launchpad[data-navigation-position="top"] > footer { border-top:0; border-bottom:1px solid var(--border-default); padding-top:0; padding-bottom:1rem; }
+.station-preview-attract[data-navigation-position="top"] > .preview-footer { top:0; bottom:auto; }

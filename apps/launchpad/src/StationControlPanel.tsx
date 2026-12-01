@@ -1,7 +1,7 @@
 import {OnScreenKeyboard} from './ship-ui/components/OnScreenKeyboard'
 import {useEffect, useRef, useState, type FormEvent} from 'react'
 import catalog from './catalog.json'
-import {ControlConflictError, DEFAULT_DISPLAY, DISPLAY_LIMITS, STATION_IDS, resolveStationSettings, useStationControl, type ControlState, type DisplaySettings, type NetworkMode, type StationId, type StationPatch} from './stationControl'
+import {ControlConflictError, DEFAULT_DISPLAY, DISPLAY_LIMITS, STATION_IDS, resolveStationSettings, useStationControl, type ControlState, type DisplaySettings, type NetworkMode, type NavigationPosition, type StationId, type StationPatch} from './stationControl'
 import './control.css'
 import {DemoUsageReport} from './DemoUsageReport'
 import {MachineControls} from './MachineControls'
@@ -11,11 +11,11 @@ import {StationPreview} from './StationPreview'
 
 type Target = 'global'|StationId
 type Choice = 'inherit'|'on'|'off'
-type Draft = {revision:number;label:string;demo_enabled:Record<string,Choice>;demo_hidden:Record<string,Choice>;network_mode:NetworkMode|'inherit';display:DisplaySettings;display_overrides:Partial<DisplaySettings>}
+type Draft = {navigation_position:NavigationPosition;revision:number;label:string;demo_enabled:Record<string,Choice>;demo_hidden:Record<string,Choice>;network_mode:NetworkMode|'inherit';display:DisplaySettings;display_overrides:Partial<DisplaySettings>}
 
 function fromState(state:ControlState,target:Target):Draft {
   const row=target==='global'?null:state.stations[target]
-  return {revision:state.revision,label:row?.label??'All stations',display:{...(row?.display??state.global.display)},display_overrides:{...row?.display_overrides},network_mode:row?.overrides.network_mode??(row?'inherit':state.global.network_mode),demo_enabled:Object.fromEntries(catalog.map(demo=>{
+  return {navigation_position:row?.navigation_position??'bottom',revision:state.revision,label:row?.label??'All stations',display:{...(row?.display??state.global.display)},display_overrides:{...row?.display_overrides},network_mode:row?.overrides.network_mode??(row?'inherit':state.global.network_mode),demo_enabled:Object.fromEntries(catalog.map(demo=>{
     const value=row?row.overrides.demo_enabled[demo.id]:state.global.demo_enabled[demo.id]??true
     return [demo.id,value===undefined?'inherit':value?'on':'off']
   })),demo_hidden:Object.fromEntries(catalog.map(demo=>{const value=row?row.overrides.demo_hidden?.[demo.id]:state.global.demo_hidden?.[demo.id]??false;return [demo.id,value===undefined?'inherit':value?'on':'off']}))}
@@ -37,8 +37,9 @@ export default function StationControl({onExit,cursorHidden,onCursorHidden}:{onE
   const editor=useRef('editor-'+Date.now()+'-'+Math.random().toString(36).slice(2))
   const previewSequence=useRef(0)
   const [displayDirty,setDisplayDirty]=useState(false)
+  const [navigationDirty,setNavigationDirty]=useState(false)
   const effectiveDisplayKey=JSON.stringify(control.effective.display)
-  const draftFromState=(state:ControlState,next:Target)=>{const value=fromState(state,next);return control.isController?value:{...value,display:{...control.effective.display}}}
+  const draftFromState=(state:ControlState,next:Target)=>{const value=fromState(state,next);return control.isController?value:{...value,navigation_position:control.effective.navigation_position,display:{...control.effective.display}}}
   const [target,setTarget]=useState<Target>(control.stationId)
   const [draft,setDraft]=useState(()=>draftFromState(control.state,control.stationId))
   const [dirty,setDirty]=useState(false)
@@ -67,10 +68,11 @@ export default function StationControl({onExit,cursorHidden,onCursorHidden}:{onE
 
   useEffect(()=>{
     if(!dirty){setDraft(draftFromState(control.state,target));setConflict(false)}
-  },[control.state,target,dirty,effectiveDisplayKey])
+  },[control.state,target,dirty,effectiveDisplayKey,control.effective.navigation_position])
   useEffect(()=>{if(control.isController&&control.reachable)setDeviceUnlocked(false)},[control.reachable,control.isController])
   useEffect(()=>setSetupStation(control.stationId),[control.stationId])
   useEffect(()=>{
+    setNavigationDirty(false)
     setOutlineVisible(false)
     return()=>{if(outlineTimer.current!==null)clearTimeout(outlineTimer.current);outlineTimer.current=null}
   },[target,allowed])
@@ -124,7 +126,7 @@ export default function StationControl({onExit,cursorHidden,onCursorHidden}:{onE
   }
   function exit(){if(onExit)onExit();else window.location.assign('/?station='+control.stationId)}
   function selectTarget(next:Target){if(next===target)return;if(dirty){setPendingTarget(next);return}setTarget(next);setError(null);setMessage(null);setKeyboard(false)}
-  function discard(){setDisplayDirty(false);setDirty(false);setConflict(false);setError(null);setMessage(null);void control.refresh()}
+  function discard(){setNavigationDirty(false);setDisplayDirty(false);setDirty(false);setConflict(false);setError(null);setMessage(null);void control.refresh()}
   async function unlock(event:FormEvent){
     event.preventDefault();setBusy(true);setError(null);setMessage(null)
     try {
@@ -141,25 +143,25 @@ export default function StationControl({onExit,cursorHidden,onCursorHidden}:{onE
     try {
       const demos=Object.fromEntries(Object.entries(draft.demo_enabled).map(([id,value])=>[id,choiceValue(value)]))
       const hidden=Object.fromEntries(Object.entries(draft.demo_hidden).map(([id,value])=>[id,choiceValue(value)]))
-      if(fallback)control.saveLocalDisplay(draft.display)
+      if(fallback){control.saveLocalDisplay(draft.display);if(navigationDirty)control.saveLocalNavigation(draft.navigation_position)}
       else if(target==='global')await control.saveGlobal({demo_enabled:demos,demo_hidden:hidden,network_mode:draft.network_mode as NetworkMode,display:{...draft.display}},draft.revision,saveDefaults?draft.display:undefined,displayDirty||saveDefaults)
       else {
-        const patch:StationPatch={label:draft.label.trim(),display:Object.fromEntries(Object.keys(DEFAULT_DISPLAY).map(key=>[key,draft.display_overrides[key as keyof DisplaySettings]??null])),overrides:{demo_enabled:demos,demo_hidden:hidden,network_mode:draft.network_mode==='inherit'?null:draft.network_mode}}
+        const patch:StationPatch={...(navigationDirty?{navigation_position:draft.navigation_position}:{}),label:draft.label.trim(),display:Object.fromEntries(Object.keys(DEFAULT_DISPLAY).map(key=>[key,draft.display_overrides[key as keyof DisplaySettings]??null])),overrides:{demo_enabled:demos,demo_hidden:hidden,network_mode:draft.network_mode==='inherit'?null:draft.network_mode}}
         await control.saveStation(target,patch,draft.revision,saveDefaults?draft.display:undefined,displayDirty||saveDefaults)
       }
-      setDisplayDirty(false);setDirty(false);setConflict(false);setMessage(fallback?'Saved locally on this booth.':saveDefaults?'Controller iframe defaults and settings saved.':'Saved. The live station layout is now permanent.')
+      setNavigationDirty(false);setDisplayDirty(false);setDirty(false);setConflict(false);setMessage(fallback?'Saved locally on this booth.':saveDefaults?'Controller iframe defaults and settings saved.':'Saved. The live station layout is now permanent.')
     }catch(cause){setConflict(cause instanceof ControlConflictError);setError(cause instanceof Error?cause.message:'Settings could not be saved.')}
     finally{setBusy(false)}
   }
   async function loadDefaults(){
     setBusy(true);setError(null)
-    try{const cached=await control.loadIframeDefaults();setDisplayDirty(false);setDirty(false);setMessage(cached?'Loaded the last controller defaults saved locally.':'Loaded controller iframe defaults and saved them locally.')}
+    try{const cached=await control.loadIframeDefaults();setNavigationDirty(false);setDisplayDirty(false);setDirty(false);setMessage(cached?'Loaded the last controller defaults saved locally.':'Loaded controller iframe defaults and saved them locally.')}
     catch(cause){setError(cause instanceof Error?cause.message:'Defaults could not be loaded.')}
     finally{setBusy(false)}
   }
   async function lock(){setPin('');setDeviceUnlocked(false);setError(null);try{await control.logout()}catch(cause){setError(cause instanceof Error?cause.message:'Controls are locked locally.')}}
 
-  if(preview&&allowed)return <StationPreview display={draft.display} label={draft.label || `Station ${target}`} onBack={()=>setPreview(false)}/>
+  if(preview&&allowed)return <StationPreview navigationPosition={draft.navigation_position} display={draft.display} label={draft.label || `Station ${target}`} onBack={()=>setPreview(false)}/>
 
   return <div className="station-control">
     <header className="control-header"><div><p className="eyebrow">STAFF / BOOTH CONTROLS</p><h1>Mission control</h1></div><button type="button" onClick={()=>dirty?setPendingExit(true):exit()}>Back to launchpad</button></header>
@@ -178,6 +180,7 @@ export default function StationControl({onExit,cursorHidden,onCursorHidden}:{onE
       {(changedElsewhere||conflict)&&<aside className="control-warning" role="alert"><p>Saved settings changed while you were editing. Your draft has been kept. Reload the saved settings before saving again.</p><button type="button" onClick={discard}>Discard draft & reload saved settings</button></aside>}
       {control.isController&&<><DemoUsageReport/><MachineControls target={target}/><FlightLeaderboardControls/></>}
       <fieldset className="control-fields" disabled={busy||wrongDevice}>
+        {target!=='global'&&<section className="control-card"><h3>Button row position</h3><p className="control-muted">Choose where the Crew, missions, Whiteboard and Screensaver buttons appear on this booth. A later save from the control laptop overrides a local choice.</p><div className="control-choice" role="group" aria-label="Button row position">{(['bottom','top'] as const).map(position=><button type="button" key={position} aria-pressed={draft.navigation_position===position} onClick={()=>{setNavigationDirty(true);update({navigation_position:position})}}>{position==='top'?'Top of screen':'Bottom of screen'}</button>)}</div></section>}
         {control.isController&&target!=='global'&&<section className="control-card"><h3>Station label</h3><label htmlFor="control-label">Label<input id="control-label" type="text" onFocus={()=>setKeyboard(true)} value={draft.label} maxLength={64} onChange={event=>update({label:event.target.value})}/></label>{invalidLabel&&<p className="control-error">Enter a station label.</p>}<button type="button" aria-expanded={keyboard} onClick={()=>setKeyboard(!keyboard)}>Touch keyboard</button>{keyboard&&<OnScreenKeyboard value={draft.label} onChange={label=>update({label})} maxLength={64} onDone={()=>setKeyboard(false)} /> }</section>}
         {control.isController&&<section className="control-card"><h3>Demo availability</h3><p className="control-muted">{target==='global'?'These defaults apply wherever a station inherits its setting. Hidden only removes the mission card and screensaver planet, preserving On/Off. Tap Hidden again to show it.':'On and Off override availability. Hidden only removes the mission card and screensaver planet, preserving On/Off. Tap Hidden again to show it. Inherit follows both global settings. Existing demos keep running.'}</p><div className="control-demo-list">{catalog.map(demo=><div className="control-demo-row" key={demo.id}><div><strong>{demo.title}</strong>{demo.kind==='coming-soon'&&<small>Coming soon — integration pending</small>}{target!=='global'&&<small>Global: {(control.state.global.demo_enabled[demo.id]??true)?'On':'Off'}{control.state.global.demo_hidden?.[demo.id]?' · Hidden':''} · Effective: {(draft.demo_enabled[demo.id]==='inherit'?(control.state.global.demo_enabled[demo.id]??true):draft.demo_enabled[demo.id]==='on')?'On':'Off'}{isHidden(demo.id)?' · Hidden':''}</small>}</div><div className="control-choice" role="group" aria-label={demo.title+' availability'}>{(target==='global'?['on','off']:['on','off','inherit']).map(value=><button type="button" key={value} aria-pressed={draft.demo_enabled[demo.id]===value} onClick={()=>update({demo_enabled:{...draft.demo_enabled,[demo.id]:value as Choice},...(value==='inherit'?{demo_hidden:{...draft.demo_hidden,[demo.id]:'inherit' as Choice}}:{})})}>{value==='inherit'?'Inherit':value==='on'?'On':'Off'}</button>)}<button type="button" aria-pressed={isHidden(demo.id)} onClick={()=>update({demo_hidden:{...draft.demo_hidden,[demo.id]:isHidden(demo.id)?'off':'on'}})}>Hidden</button></div></div>)}</div></section>}
         {control.isController&&<section className="control-card"><h3>Launch restrictions only</h3><div className="control-choice" role="group" aria-label="Network mode">{(target==='global'?['online','offline']:['online','offline','inherit']).map(value=><button type="button" key={value} aria-pressed={draft.network_mode===value} onClick={()=>update({network_mode:value as Draft['network_mode']})}>{value==='inherit'?'Inherit':value==='online'?'Online':'Offline'}</button>)}</div><p className="control-muted">This legacy policy only restricts launches. Use Station supervisor above to switch a prepared Mac between the hosted and local runtimes. Managed station browsers follow their actual runtime instead of this restriction.{effective&&` Current station policy: ${effective.network_mode}.`}</p></section>}

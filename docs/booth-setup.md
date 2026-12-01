@@ -246,3 +246,19 @@ nonpositive or nonfinite amounts before starting a Workflow. These checks use th
 demo's configured account balances. The intentional invalid-destination scenario
 still reaches its Workflow. A rejected API request stays on the review screen with
 an error message.
+
+
+### Put station buttons at the top
+
+Unlock Ziggy settings on a booth, choose **Button row position → Top of screen**,
+and save on that browser. The choice survives refreshes and hub outages. The
+button row moves below the Temporal header, above the demo area; the bottom
+position remains the default.
+
+From the control laptop's `/config`, select one station, choose **Top of screen**
+or **Bottom of screen**, then **Save settings**. That save supersedes the station's
+local choice, even if you re-save the controller's existing position. Other station
+settings do not clear a local choice. The setting applies on the next poll without
+reloading the running demo or changing its saved zoom and geometry. Existing
+screensaver behavior is unchanged. Update the laptop and stations before using
+this new option. Deployment and running-system restarts remain staff-controlled.

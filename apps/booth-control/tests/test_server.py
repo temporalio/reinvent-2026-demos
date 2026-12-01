@@ -33,6 +33,32 @@ class ControlHttpTests(unittest.TestCase):
         self.start_server()
         self.addCleanup(self.stop_server)
 
+    def test_navigation_position_is_station_scoped_authenticated_and_persistent(self):
+        path = '/control-api/stations/4'
+        body = {'revision':0, 'navigation_position':'top', 'commit_display':False}
+        self.assertEqual(self.request('PATCH',path,body)[0],401)
+        cookie = self.login()
+        for bad in ('left', None, True, {}):
+            self.assertEqual(self.request('PATCH',path,{**body,'navigation_position':bad},cookie=cookie)[0],422)
+        status, state, _ = self.request('PATCH',path,body,cookie=cookie)
+        self.assertEqual(status,200)
+        self.assertEqual(state['stations']['4']['navigation_position'],'top')
+        self.assertEqual(state['stations']['4']['navigation_generation'],1)
+        self.assertEqual(state['stations']['1']['navigation_position'],'bottom')
+        self.assertNotIn('4',state.get('display_generations',{}))
+        status, state, _ = self.request('PATCH',path,{'revision':1,'label':'Lower TV','commit_display':False},cookie=cookie)
+        self.assertEqual(status,200)
+        self.assertEqual(state['stations']['4']['navigation_generation'],1)
+        # Re-saving the same position must supersede a booth's opposite local choice.
+        status, state, _ = self.request('PATCH',path,{**body,'revision':2},cookie=cookie)
+        self.assertEqual(status,200)
+        self.assertEqual(state['stations']['4']['navigation_generation'],2)
+        self.stop_server()
+        self.start_server()
+        state = self.request('GET','/control-api/state')[1]
+        self.assertEqual(state['stations']['4']['navigation_position'],'top')
+        self.assertEqual(state['stations']['4']['navigation_generation'],2)
+
     def test_flight_moderation_is_authenticated_persistent_and_reversible(self):
         import io
         from unittest.mock import patch
