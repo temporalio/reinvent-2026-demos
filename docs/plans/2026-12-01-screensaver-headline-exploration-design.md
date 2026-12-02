@@ -11,7 +11,9 @@ the selected planet when changing the headline.
 Include seven choices: Crash Course, code, data pipelines, payments, agents,
 agent harness and a hiring message. Crash Course uses a single line. Exclude Photo Booth and Flight
 Simulator topics. Fit each phrase inside the existing heading width,
-and reserve the old Crash Course height so the tagline and orbit layout stay put.
+and let the heading take only the height its lines need. Keep the original
+spacing between the Temporal logo, headline and NO LOST STATE tagline; do not
+reserve extra space for the one-line Crash Course variant.
 
 Open /screensaver/headline-exploration.html for a staff-only local comparison
 page with message buttons and a next-visit button. An optional ?headline=payments
