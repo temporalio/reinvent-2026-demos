@@ -1,3 +1,5 @@
+import {AnnouncementScreensaver} from './AnnouncementScreensaver'
+import {AnnouncementBanner} from './AnnouncementBanner'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {queueDemoOpen,flushDemoOpens} from './demoUsage'
 import { createMissionArtwork } from './missionArt'
@@ -121,7 +123,7 @@ export default function App({cursorHidden,setCursorHidden}:{cursorHidden:boolean
   const idleCountdown=useIdleScreensaver({enabled:!idlePaused && idleTarget!==null && !(screen==='demo' && selected?.kind==='video' && mediaPlaying),onTimeout:idleTarget==='missions'?showMissions:showScreensaver,idleMs:idleDelayForScreen(screen),countdownMs:5_000,scope:`${screen}:${filter}:${selected?.id || ''}`})
   const navigation=<footer><button onClick={showCrew}>Crew</button><button onClick={()=>{setFilter('all');showMissions()}}>All missions</button><button onClick={()=>{setFilter('aws-ai');showMissions()}}>AI / AWS missions</button><button type="button" onClick={showWhiteboard}>Whiteboard</button>{<div className="screensaver-control"><span className="idle-countdown" role="status" aria-live="polite">{idleCountdown !== null ? `${idleTarget==='missions'?'Missions':'Screensaver'} in ${idleCountdown}s` : ''}</span><button onClick={showScreensaver}>Screensaver</button><button className="idle-toggle" aria-label={idlePaused?"Resume automatic return timers":"Pause automatic return timers"} aria-pressed={idlePaused} title={idlePaused?"Timers paused — return to Screensaver manually":"Pause all 60-second return timers on this machine"} onClick={()=>{const next=!idlePaused;setIdlePaused(next);saveIdlePaused(undefined,next)}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14M5 21h14M7 3v4c0 2 3 4 5 5-2 1-5 3-5 5v4M17 3v4c0 2-3 4-5 5 2 1 5 3 5 5v4M9 7h6M9 18h6"/>{idlePaused&&<path d="M3 3l18 18"/>}</svg>{idlePaused&&<span>Paused</span>}</button></div>}<ConnectionStatus local={runtime.mode==='local'}/><button className="ziggy-settings" onClick={()=>setConfigurationOpen(true)} aria-label="Open station configuration"><img src="/assets/frame/ziggy-astronaut.png" alt="Ziggy station settings" /></button></footer>
   if(screen==='screensaver'&&!control.ready)return <p role="status">Loading station settings…</p>
-  if (screen === 'screensaver') return <iframe className="attract" title="Temporal Crash Course interactive screensaver" src={`/screensaver/index.html?hidden=${encodeURIComponent(hiddenMissions)}`} onLoad={event => {
+  if (screen === 'screensaver') return <AnnouncementScreensaver title="Temporal Crash Course interactive screensaver" src={`/screensaver/index.html?hidden=${encodeURIComponent(hiddenMissions)}`} onLoad={event => {
     syncScreensaverVisibility()
     const doc = event.currentTarget.contentDocument
     doc?.addEventListener('screensaver:next', showCrew, { once: true })
@@ -140,8 +142,9 @@ export default function App({cursorHidden,setCursorHidden}:{cursorHidden:boolean
   return <div data-navigation-position={control.effective.navigation_position} className={`launchpad${screen === 'crew' ? ' launchpad-crew' : ''}${screen === 'whiteboard' ? ' launchpad-whiteboard' : ''}`}>
     <BoothBackground />
     <LogoMarquee side="top" /><LogoMarquee side="bottom" />
-    <header><img src="/assets/brand/temporal-logo.svg" alt="Temporal" />{screen === 'whiteboard' && <h1 className="demo-title">Whiteboard</h1>}{screen === 'demo' && selected && <h1 className="demo-title">{selected.title}</h1>}</header>
+    <AnnouncementBanner />
     {control.effective.navigation_position==='top'&&navigation}
+    <header><img src="/assets/brand/temporal-logo.svg" alt="Temporal" />{screen === 'whiteboard' && <h1 className="demo-title">Whiteboard</h1>}{screen === 'demo' && selected && <h1 className="demo-title">{selected.title}</h1>}</header>
     <DisplayArea display={control.effective.display} mode={screen === 'whiteboard' ? 'demo' : screen === 'demo' ? (selected?.kind==='video'?'video':'demo') : screen === 'crew' ? 'crew' : 'missions'}>
       {screen === 'whiteboard' && <iframe className="whiteboard-frame native-stage" title="Excalidraw whiteboard" src="/booth/whiteboard.html" />}
       {screen === 'crew' && <><p className="eyebrow">SECTOR 01 / CHOOSE YOUR CREW</p><h1>CREW</h1><CrewPicker onPersona={name => {setPersona(name);setFilter('all');setScreen('missions')}} onWizard={() => {setFilter('aws-ai');setScreen('missions')}} onHolodeck={() => {setFilter('holodeck');setScreen('missions')}} /></>}

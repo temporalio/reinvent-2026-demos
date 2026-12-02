@@ -194,3 +194,17 @@ main.station-surface-video { border:0; background:transparent; overflow:hidden; 
 
 .launchpad[data-navigation-position="top"] > footer { border-top:0; border-bottom:1px solid var(--border-default); padding-top:0; padding-bottom:1rem; }
 .station-preview-attract[data-navigation-position="top"] > .preview-footer { top:0; bottom:auto; }
+
+/* The banner occupies layout space; saved iframe percentages remain unchanged. */
+.announcement-banner {
+  flex:none; min-width:0; margin:0 0 .65rem; padding:.55rem .9rem;
+  border:3px solid transparent;
+  background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#8b5cf6,#2563eb) border-box;
+  color:#000; text-align:center; overflow-wrap:anywhere;
+  font:600 clamp(1rem,3vw,1.85rem)/1.2 var(--font-mono);
+}
+.announcement-banner > span {display:block;}
+
+.announced-screensaver {padding-inline:0;background:var(--surface-page);}
+.announced-screensaver > .announcement-banner {margin-inline:2rem;}
+.announced-screensaver > .attract {flex:1;min-height:0;height:0;}

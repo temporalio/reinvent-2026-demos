@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="../../assets/css/temporal-theme.css">
   <link rel="stylesheet" href="../../assets/css/temporal-components.css">
   <link rel="stylesheet" href="../../assets/css/cosmic-pop-theme.css">
+  <script>document.documentElement.dataset.outerLogos = new URLSearchParams(location.search).get("outerLogos") === "1" ? "true" : "false";</script>
   <style>
     html, body { height: 100%; overflow: hidden; }
     /* Built for a 65" portrait multitouch screen: no pinch zoom, panning, text
@@ -145,6 +146,7 @@
     .marquee { position: fixed; left: 0; right: 0; overflow: hidden; height: calc(32px * var(--s, 1)); }
     .marquee.top { top: calc(40px * var(--s, 1)); }
     .marquee.bottom { bottom: calc(40px * var(--s, 1)); background:rgb(9 10 16 / 72%); box-shadow:0 0 14px 8px rgb(9 10 16 / 35%); }
+    html[data-outer-logos="true"] .marquee {display:none;}
     .marquee-track { display: flex; width: max-content; height: 100%; }
     .marquee-track.is-running { animation: marquee-left var(--marquee-duration, 30s) linear infinite; }
     .marquee.bottom .marquee-track.is-running { animation-name: marquee-right; }
