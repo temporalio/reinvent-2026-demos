@@ -35,7 +35,7 @@ function App() {
   const [accounts, setAccounts] = useState<Account[]>([])
   const [fromAccount, setFromAccount] = useState('')
   const [toAccount, setToAccount] = useState('')
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState('500')
   const [transferId, setTransferId] = useState<string | null>(null)
   const [workflowId, setWorkflowId] = useState<string | null>(null)
   const [isTransferring, setIsTransferring] = useState(false)
@@ -71,7 +71,12 @@ function App() {
       .catch(() => {})
     fetch('/banking/api/accounts')
       .then((r) => r.json())
-      .then(setAccounts)
+      .then((loaded: Account[]) => {
+        setAccounts(loaded)
+        const first = loaded.find(account => account.id !== 'ACC-999')?.id ?? ''
+        setFromAccount(current => current || first)
+        setToAccount(current => current || loaded.find(account => account.id !== first)?.id || '')
+      })
       .catch(() => {})
     fetch('/banking/api/temporal-ui')
       .then((r) => r.json())
@@ -81,17 +86,22 @@ function App() {
       .catch(() => {})
   }, [])
 
+  const selectDefaultAccounts = useCallback(() => {
+    const first = accounts.find(account => account.id !== 'ACC-999')?.id ?? ''
+    setFromAccount(first)
+    setToAccount(accounts.find(account => account.id !== first)?.id ?? '')
+  }, [accounts])
+
   const handleNewTransfer = useCallback(() => {
     setTransferError('')
     setTransferId(null)
     setWorkflowId(null)
     setTemporalWorkflowUrl(null)
-    setFromAccount('')
-    setToAccount('')
-    setAmount('')
+    selectDefaultAccounts()
+    setAmount('500')
     setScreen('accounts')
     resetEvents()
-  }, [resetEvents])
+  }, [resetEvents, selectDefaultAccounts])
 
   const handleSaveSettings = useCallback(
     async (newSettings: Settings) => {
@@ -139,7 +149,7 @@ function App() {
   const renderPhoneContent = () => {
     switch (screen) {
       case 'accounts':
-        return <AccountsList onStartTransfer={() => setScreen('transfer')} />
+        return <AccountsList onStartTransfer={() => { if (!fromAccount) selectDefaultAccounts(); setScreen('transfer') }} />
       case 'transfer':
         return (
           <TransferForm
@@ -147,7 +157,7 @@ function App() {
             fromAccount={fromAccount}
             toAccount={toAccount}
             amount={amount}
-            onFromChange={setFromAccount}
+            onFromChange={(id) => { setFromAccount(id); if (id === toAccount) setToAccount(accounts.find(account => account.id !== id)?.id ?? '') }}
             onToChange={setToAccount}
             onAmountChange={setAmount}
             onNext={() => setScreen('review')}

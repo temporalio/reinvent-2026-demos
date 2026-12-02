@@ -37,13 +37,11 @@ export function TransferForm({
     !!source && toAccount && fromAccount !== toAccount && Number.isFinite(value) && value > 0 && !overBalance
 
   const fromOptions = [
-    { value: '', label: 'Select account' },
     ...accounts
       .filter((a) => a.id !== 'ACC-999')
       .map((a) => ({ value: a.id, label: `${a.name} (${formatCurrency(a.balance)})` })),
   ]
   const toOptions = [
-    { value: '', label: 'Select account' },
     ...accounts.map((a) => ({
       value: a.id,
       label: `${a.name} — ${a.owner}`,
