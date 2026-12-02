@@ -22,7 +22,8 @@ server {
     proxy_set_header Host $http_host;
     proxy_pass $controller$request_uri;
   }
-  location ~ ^/control-api/machines/[1-4]$ {
+  location ~ ^/control-api/machines/[1-4](/photos)?$ {
+    client_max_body_size 512k;
     limit_except POST { deny all; }
     set $controller "${CONTROL_HUB_URL}";
     proxy_set_header Cookie "";
