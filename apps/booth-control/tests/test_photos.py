@@ -107,3 +107,20 @@ class PhotoTests(unittest.TestCase):
         old = self.request('1', {})['photo_job']
         self.request('operator', {'action': 'collect-photos', 'target': 'all'})
         self.assertEqual(self.request('1', {})['photo_job'], old)
+
+    def test_full_checksum_failure_restarts_and_existing_different_file_is_preserved(self):
+        job = self.start()
+        self.begin(job)
+        bad = b'x' * len(PHOTO)
+        for offset in range(0, len(bad), 200000):
+            self.chunk(job, offset, bad[offset:offset+200000])
+        with self.assertRaisesRegex(MachineError, 'checksum'):
+            self.transfer(job, 'finish')
+        self.assertEqual(self.begin(job)['offset'], 0)
+        self.finish(job)
+        target = Path(self.temp.name) / 'photos/booth-1/2026-12-01/12345678-1234-1234-1234-123456789abc/original.jpg'
+        target.write_bytes(b'staff copy')
+        job = self.start()
+        with self.assertRaisesRegex(MachineError, 'different photo'):
+            self.begin(job)
+        self.assertEqual(target.read_bytes(), b'staff copy')

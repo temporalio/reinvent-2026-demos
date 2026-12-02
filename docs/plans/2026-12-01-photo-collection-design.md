@@ -26,7 +26,7 @@ interruption/restart checks, duplicate collection, and rejected cross-station,
 invalid-path, symlink and checksum cases. No attendee photos or live settings are
 used for tests. The announcement banner remains in its separate held draft PR.
 
-Verification: 87 controller tests passed in Docker, including persisted resume,
+Verification: 88 controller tests passed in Docker, including persisted resume,
 duplicate copies, later strips, cross-station rejection and invalid destination
 checks. The real Go sender also copied originals and strips through the Python
 HTTP API to an isolated host mount, including photos requiring multiple chunks.
