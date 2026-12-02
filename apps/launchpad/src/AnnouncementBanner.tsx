@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import announcement from './announcement.json'
 import {startAnnouncementRotation,type AnnouncementFrame} from './announcementRotation'
 export type AnnouncementMessage={line1:string;line2?:string}
@@ -13,12 +13,14 @@ function Lines({message}:{message:AnnouncementMessage}){
  return <>{[message.line1,message.line2].filter(line=>line?.trim()).map((line,index)=><span key={index}>{line}</span>)}</>
 }
 /** Reserve the tallest message's space; only the bar itself moves during rotation. */
-export function AnnouncementBanner({copy=announcement}:{copy?:Announcement}){
+export function AnnouncementBanner({copy=announcement,paused=false}:{copy?:Announcement;paused?:boolean}){
+ const pause=useRef(paused);pause.current=paused
  const messages=useMemo(()=>announcementMessages(copy),[copy])
  const [frame,setFrame]=useState<AnnouncementFrame>({current:0,previous:null,serial:0})
  useEffect(()=>{
   setFrame({current:0,previous:null,serial:0})
   return startAnnouncementRotation(messages.length,setFrame,{
+   paused:()=>pause.current,
    reducedMotion:()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   })
  },[messages])

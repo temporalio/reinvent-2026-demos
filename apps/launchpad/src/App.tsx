@@ -142,7 +142,7 @@ export default function App({cursorHidden,setCursorHidden}:{cursorHidden:boolean
   return <div data-navigation-position={control.effective.navigation_position} className={`launchpad${screen === 'crew' ? ' launchpad-crew' : ''}${screen === 'whiteboard' ? ' launchpad-whiteboard' : ''}`}>
     <BoothBackground />
     <LogoMarquee side="top" /><LogoMarquee side="bottom" />
-    <AnnouncementBanner />
+    <AnnouncementBanner paused={screen==='whiteboard'} />
     {control.effective.navigation_position==='top'&&navigation}
     <header><img src="/assets/brand/temporal-logo.svg" alt="Temporal" />{screen === 'whiteboard' && <h1 className="demo-title">Whiteboard</h1>}{screen === 'demo' && selected && <h1 className="demo-title">{selected.title}</h1>}</header>
     <DisplayArea display={control.effective.display} mode={screen === 'whiteboard' ? 'demo' : screen === 'demo' ? (selected?.kind==='video'?'video':'demo') : screen === 'crew' ? 'crew' : 'missions'}>

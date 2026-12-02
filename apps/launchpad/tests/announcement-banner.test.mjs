@@ -36,12 +36,14 @@ test('screensaver wrapper preserves its query and uses only the outer logos whil
    'react/jsx-runtime':jsxRuntime,
    './announcement.json':copy,
    './AnnouncementBanner':{announcementVisible:bannerVisibility,AnnouncementBanner:()=>React.createElement('aside',null,'Announcement')},
+   './BoothBackground':{BoothBackground:()=>React.createElement('div',{'data-backdrop':'shared'})},
    './LogoMarquee':{LogoMarquee:({side})=>React.createElement('div',{'data-logo':side})},
   })[name]})
   return props=>renderToStaticMarkup(React.createElement(exports.AnnouncementScreensaver,props))
  }
  const render=load({enabled:true,messages:[{line1:'Draft'}]})
  const html=render({src:'/screensaver/index.html?hidden=loan',title:'Screensaver'})
+ assert.match(html,/data-backdrop="shared"/);
  assert.match(html,/data-logo="top"/);assert.match(html,/data-logo="bottom"/)
  assert.match(html,/hidden=loan&amp;outerLogos=1/)
  assert.equal((html.match(/<iframe/g)||[]).length,1)

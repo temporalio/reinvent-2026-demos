@@ -196,7 +196,7 @@ main.station-surface-video { border:0; background:transparent; overflow:hidden; 
 .station-preview-attract[data-navigation-position="top"] > .preview-footer { top:0; bottom:auto; }
 
 /* The banner occupies layout space; saved iframe percentages remain unchanged. */
-.announcement-slot {display:grid;flex:none;min-width:0;margin:0 0 .65rem;overflow:hidden;isolation:isolate;}
+.announcement-slot {display:grid;flex:none;min-width:0;margin:50px 0 calc(50px + .65rem);overflow:hidden;isolation:isolate;}
 .announcement-banner {
   grid-area:1/1;min-width:0;margin:0;padding:.55rem .9rem;
   display:flex;flex-direction:column;justify-content:center;

@@ -52,3 +52,12 @@ also waits until all pointers release and there is a one-second quiet gap.
 This PR leaves those performance choices unchanged.
 
 No merge, Fieldkit sync, deployment, station restart or live config change.
+
+Reserve 50px of extra space above and below the banner. Message rotation pauses
+while Whiteboard is active and resumes its sequence after leaving. This adds
+100px to the measurements above; station height settings still need no change.
+
+The screensaver uses the shared demo backdrop behind its banner and transparent
+inner page, so the space-and-glow artwork continues behind the top area. Its
+heading reads WHAT IF YOUR / CODE NEVER FAILED at 124px / 86px on the 1080px artboard,
+with three words spaced across each line.

@@ -6,6 +6,7 @@ export const ANNOUNCEMENT_TRANSITION=450
 export function startAnnouncementRotation(count:number,publish:(frame:AnnouncementFrame)=>void,{
  schedule=(fn:()=>void,ms:number)=>setTimeout(fn,ms),
  cancel=(timer:ReturnType<typeof setTimeout>)=>clearTimeout(timer),
+ paused=():boolean=>false,
  reducedMotion=():boolean=>false,
 }={}){
  if(count<2)return()=>{}
@@ -14,6 +15,7 @@ export function startAnnouncementRotation(count:number,publish:(frame:Announceme
  let tick:ReturnType<typeof setTimeout>
  function rotate(){
   if(stopped)return
+  if(paused()){tick=schedule(rotate,ANNOUNCEMENT_INTERVAL);return}
   const previous=current
   current=(current+1)%count;serial++
   const instant=reducedMotion()

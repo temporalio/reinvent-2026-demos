@@ -38,3 +38,12 @@ test('reduced motion changes instantly and follows the current preference each t
 test('a single message or no messages schedules no rotations',()=>{
  for(const count of [0,1]){const time=clock();const stop=startAnnouncementRotation(count,()=>assert.fail('unexpected rotation'),time);time.advance(90000);assert.equal(time.size,0);stop()}
 })
+
+test('whiteboard pause holds the current message and resumes the sequence',()=>{
+ const time=clock(),frames=[];let paused=false
+ const stop=startAnnouncementRotation(3,frame=>frames.push(frame),{...time,paused:()=>paused})
+ time.advance(30450);assert.equal(frames.at(-1).current,1)
+ paused=true;time.advance(90000);assert.equal(frames.length,2)
+ paused=false;time.advance(30000);assert.equal(frames.at(-1).current,2)
+ stop()
+})
