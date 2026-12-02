@@ -10,9 +10,9 @@ const penTool={type:'freedraw',locked:true,lastActiveTool:null,customType:null} 
 function loadDrawing():ExcalidrawInitialDataState {
   try {
     const saved=JSON.parse(localStorage.getItem(storageKey)||'null')
-    if(saved?.type==='excalidraw' && Array.isArray(saved.elements))return {...saved,appState:{...saved.appState,theme:'dark',activeTool:penTool}}
+    if(saved?.type==='excalidraw' && Array.isArray(saved.elements))return {...saved,appState:{...saved.appState,theme:'dark',activeTool:penTool,currentItemStrokeWidth:1}}
   }catch{/* An unreadable sketch must not prevent opening a new canvas. */}
-  return {appState:{theme:'dark',activeTool:penTool}}
+  return {appState:{theme:'dark',activeTool:penTool,currentItemStrokeWidth:1}}
 }
 export function Whiteboard(){
   const [initialData]=useState(loadDrawing)

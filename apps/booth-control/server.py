@@ -536,7 +536,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, 'invalid_body', 'Content-Length must be an integer.') from None
         if length < 0:
             raise ApiError(400, 'invalid_body', 'Content-Length must not be negative.')
-        if length > MAX_BODY_BYTES:
+        limit = 512 * 1024 if re.fullmatch(r'/control-api/machines/[1-4]/photos', self.path) else MAX_BODY_BYTES
+        if length > limit:
             raise ApiError(413, 'body_too_large', 'The settings request is too large.')
         if self.headers.get('Content-Type', '').split(';')[0].strip().lower() != 'application/json':
             raise ApiError(415, 'json_required', 'Content-Type must be application/json.')

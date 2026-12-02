@@ -47,9 +47,12 @@ class Machines:
         self.filename = str(directory / 'machines.sqlite3')
         from usage import Usage
         self.usage = Usage(os.environ.get('CONTROL_USAGE_DIR') or directory / 'demo-usage')
+        from photos import Photos
+        self.photos = Photos(os.environ.get('CONTROL_PHOTO_DIR') or directory / 'photos')
         self.lock = threading.RLock()
         self.pairing_sessions = {}
         with closing(sqlite3.connect(self.filename)) as db:
+            self.photos.setup(db)
             db.execute('CREATE TABLE IF NOT EXISTS machines (station TEXT PRIMARY KEY, status TEXT, last_seen REAL, command TEXT)')
             db.execute('CREATE TABLE IF NOT EXISTS credentials (station TEXT PRIMARY KEY, secret TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS downloads (ticket TEXT PRIMARY KEY, station TEXT NOT NULL, hub TEXT NOT NULL, code TEXT NOT NULL, expires REAL NOT NULL)')
@@ -67,15 +70,18 @@ class Machines:
         return hmac.new(bytes.fromhex(self.key), ('station:' + station).encode(), hashlib.sha256).hexdigest()
 
     def handle(self, path, envelope, now):
-        match = re.fullmatch(r'/control-api/machines/(operator|[1-4])', path)
+        match = re.fullmatch(r'/control-api/machines/(operator|[1-4])(/photos)?', path)
         if not match:
             raise MachineError(404, 'Machine route not found.')
         who = match[1]
+        photo = bool(match[2])
+        if photo and who == 'operator':
+            raise MachineError(404, 'Machine route not found.')
         key = self.key if who == 'operator' else self.station_key(who)
         at, nonce, payload, signed = (envelope.get(k) for k in ('time', 'nonce', 'payload', 'signature'))
         if (type(at) is not int or abs(now-at) > 60 or not isinstance(nonce, str)
                 or not re.fullmatch('[a-f0-9]{32}', nonce) or not isinstance(payload, str)
-                or len(payload) > 4096 or not isinstance(signed, str)
+                or len(payload) > (400000 if photo else 4096) or not isinstance(signed, str)
                 or not hmac.compare_digest(signature(key, 'POST', path, at, nonce, payload), signed)):
             raise MachineError(401, 'Machine signature was not accepted. Check pairing and clock.')
         try:
@@ -91,7 +97,12 @@ class Machines:
                 db.execute('INSERT INTO nonces VALUES (?,?,?)', (who, nonce, now+120))
             except sqlite3.IntegrityError:
                 raise MachineError(409, 'This machine request was already received.') from None
-            if who == 'operator':
+            if photo:
+                try:
+                    result = self.photos.receive(db, who, request)
+                except ValueError as error:
+                    raise MachineError(422, str(error)) from None
+            elif who == 'operator':
                 result = self.operator(db, request, now)
             else:
                 result = self.poll(db, who, request, now)
@@ -105,6 +116,12 @@ class Machines:
 
     def operator(self, db, request, now):
         action = request.get('action')
+        if action == 'collect-photos':
+            target = request.get('target')
+            if target not in ('all', '1', '2', '3', '4'):
+                raise MachineError(422, 'Choose a station.')
+            self.photos.start(db, target)
+            action = 'status'
         if action == 'download' and request.get('station') in ('1', '2', '3', '4'):
             from urllib.parse import urlsplit
             hub = request.get('hub', '')
@@ -157,7 +174,7 @@ class Machines:
         for station, status, seen, command in db.execute('SELECT station,status,last_seen,command FROM machines'):
             rows[station] = {'status': json.loads(status) if status else None, 'last_seen': seen,
                              'command': json.loads(command) if command else None}
-        return {'stations': rows, 'server_time': int(now)}
+        return {'stations': rows, 'server_time': int(now), 'photos': self.photos.report(db)}
 
     def pairing(self, station, phase, body, now):
         """Confirm a short password with SPAKE2, never derive a key from it alone."""
@@ -232,4 +249,4 @@ class Machines:
             acknowledged = self.usage.record(station, request.get('usage', []), now)
         except ValueError as error:
             raise MachineError(422, str(error)) from None
-        return {'command': command, 'usage_ack': acknowledged}
+        return {'command': command, 'usage_ack': acknowledged, 'photo_job': self.photos.pending(db, station)}
