@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Screensaver headline preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171719;color:#fff;font:15px system-ui;display:flex;height:100dvh}aside{width:240px;padding:20px;overflow:auto;flex-shrink:0}h1{font-size:20px}p{line-height:1.5;color:#bbb}button{display:block;width:100%;margin:8px 0;padding:10px;text-align:left;background:#242430;color:white;border:1px solid #667085;cursor:pointer;font:inherit}button[aria-pressed=true]{border-color:#a78bfa;background:#342752}main{flex:1;min-width:0;display:grid;place-items:center;padding:12px}iframe{border:1px solid #667085;height:100%;width:auto;aspect-ratio:9/16;max-width:100%;background:#171719}small{color:#bbb}
+</style></head><body><aside><h1>Headline preview</h1><p>Pick a message, or use the next-visit button to try the sequence.</p><div id="choices"></div><button id="next">Next screensaver visit →</button><small>The headline stays still during each visit. Announcement rotation is separate.</small></aside><main><iframe title="Booth headline preview" src="/?headline=code"></iframe></main>
+<script>
+const frame=document.querySelector('iframe');
+const choices=[['crash-course','Crash Course'],['code','Code'],['pipelines','Data pipelines'],['payments','Payments'],['agents','Agents'],['harnesses','Agent harness'],['hiring','Hiring']];
+for(const [id,label]of choices){const button=document.createElement('button');button.textContent=label;button.dataset.id=id;button.setAttribute('aria-pressed',String(id==='code'));button.onclick=()=>{for(const other of document.querySelectorAll('[data-id]'))other.setAttribute('aria-pressed',String(other===button));frame.src='/?headline='+encodeURIComponent(id)};document.querySelector('#choices').append(button)}
+document.querySelector('#next').onclick=()=>{for(const button of document.querySelectorAll('[data-id]'))button.setAttribute('aria-pressed','false');frame.src='/?headlineVisit='+Date.now()};
+</script></body></html>
