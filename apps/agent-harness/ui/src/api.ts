@@ -50,3 +50,21 @@ export const tripCities=['Las Vegas (LAS)','San Francisco (SFO)','Seattle (SEA)'
 export function tripPrompt(plan:TripPlan):string {
  return `Plan a simulated three-night trip for ${plan.traveler_name} from ${plan.origin_city} to ${plan.destination_city}, departing two weeks from today. Show flight and hotel options, then ask for approval before booking. All bookings are fictional.`;
 }
+
+/** Confirm cancellation in Temporal before telling the visitor their trip has ended. */
+export async function finishTrip(sessionId:string):Promise<void> {
+  const finish=await fetch(`api/sessions/${encodeURIComponent(sessionId)}/finish`,{
+    method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(10_000),
+  });
+  if(!finish.ok)throw new Error("Couldn't end this trip. Please try again.");
+  let state=await finish.json() as {closed:boolean};
+  for(let attempt=0;!state.closed&&attempt<30;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,1000));
+    const response=await fetch(`api/workflow-status/${encodeURIComponent(sessionId)}`,{
+      credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(5000),
+    });
+    if(!response.ok)throw new Error("Stop requested, but the trip's status could not be checked. Please try again.");
+    state=await response.json() as {closed:boolean};
+  }
+  if(!state.closed)throw new Error("Stop requested. Temporal is still ending this trip; please try again shortly.");
+}

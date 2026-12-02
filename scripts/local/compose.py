@@ -160,8 +160,10 @@ def render(apps, port=15101, bind_address='127.0.0.1', hub_url=DEFAULT_CONTROL_H
             service['volumes'] = ['control-data:/data']
             if lan_controller:
                 env['CONTROL_USAGE_DIR'] = '/usage'
+                env['CONTROL_PHOTO_DIR'] = '/photos'
                 service['group_add'] = [str(os.getgid())]
                 service['volumes'].append(str(Path.home() / 'riv/demo-usage') + ':/usage')
+                service['volumes'].append(str(Path.home() / 'riv/photos') + ':/photos')
             service['healthcheck'] = {'test': ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz')"], 'interval': '3s', 'timeout': '3s', 'retries': 30}
         if name == 'launchpad':
             service['volumes'] = [str(ROOT / 'tmp/local/runtime-config.json') + ':/usr/share/nginx/html/runtime-config.json:ro']
@@ -197,6 +199,9 @@ def write(apps, port, bind_address='127.0.0.1', hub_url=DEFAULT_CONTROL_HUB_URL,
         usage = Path.home() / 'riv/demo-usage'
         usage.mkdir(parents=True, exist_ok=True)
         usage.chmod(0o770)
+        photos = Path.home() / 'riv/photos'
+        photos.mkdir(parents=True, exist_ok=True)
+        photos.chmod(0o770)
     config = render(apps, port, bind_address, hub_url, controller, admin_port)
     (target / 'compose.yaml').write_text(yaml.safe_dump(config, sort_keys=False))
     gateway = gateway_template(lan_controller)

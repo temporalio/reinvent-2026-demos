@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "messages": [
+    {
+      "line1": "Wed Dec 2, 6:00pm - 8:30pm, Bazaar Meat, Palazzo Lobby",
+      "line2": "Partner Happy Hour, ask us for details!"
+    },
+    {
+      "line1": "Thu Dec 3, 3:00pm - 4:30pm, Atomic Saloon",
+      "line2": "The Future of Agent Infrastructure, ask us for details!"
+    }
+  ]
+}

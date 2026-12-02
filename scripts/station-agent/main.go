@@ -29,7 +29,7 @@ import (
 	"time"
 )
 
-const version = "12"
+const version = "13"
 
 // Set at build time, after the local stack has built successfully.
 var installedRevision string
@@ -78,24 +78,26 @@ type envelope struct {
 	Signature string `json:"signature"`
 }
 type Agent struct {
-	usageMu        sync.Mutex
-	reviewMu       sync.Mutex
-	reviewWake     chan struct{}
-	cfg            Config
-	mu             sync.RWMutex
-	status         Status
-	client         *http.Client
-	browser        *exec.Cmd
-	browserDone    chan error
-	browserStarted time.Time
-	missingPages   int
-	pendingRuntime string
-	runtimeChecks  int
-	commands       chan command
-	repairs        map[string][]time.Time
-	hubSeen        time.Time
-	hubOverride    string
-	simulate       bool
+	photoSyncMu     sync.Mutex
+	photoSyncActive bool
+	usageMu         sync.Mutex
+	reviewMu        sync.Mutex
+	reviewWake      chan struct{}
+	cfg             Config
+	mu              sync.RWMutex
+	status          Status
+	client          *http.Client
+	browser         *exec.Cmd
+	browserDone     chan error
+	browserStarted  time.Time
+	missingPages    int
+	pendingRuntime  string
+	runtimeChecks   int
+	commands        chan command
+	repairs         map[string][]time.Time
+	hubSeen         time.Time
+	hubOverride     string
+	simulate        bool
 }
 
 func sign(key []byte, verb, path string, at int64, nonce, payload string) string {
@@ -242,12 +244,16 @@ func (a *Agent) pollOnce() (*command, error) {
 	}
 	var result struct {
 		Command  *command `json:"command"`
+		PhotoJob string   `json:"photo_job"`
 		UsageAck []string `json:"usage_ack"`
 	}
 	if err = json.Unmarshal([]byte(reply.Payload), &result); err != nil {
 		return nil, err
 	}
 	a.acknowledgeUsage(result.UsageAck, sent)
+	if result.PhotoJob != "" {
+		a.startPhotoSync(result.PhotoJob)
+	}
 	a.mu.Lock()
 	a.hubSeen = time.Now()
 	a.mu.Unlock()

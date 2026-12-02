@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="../../assets/css/temporal-theme.css">
   <link rel="stylesheet" href="../../assets/css/temporal-components.css">
   <link rel="stylesheet" href="../../assets/css/cosmic-pop-theme.css">
+  <script>document.documentElement.dataset.outerLogos = new URLSearchParams(location.search).get("outerLogos") === "1" ? "true" : "false";</script>
   <style>
     html, body { height: 100%; overflow: hidden; }
     /* Built for a 65" portrait multitouch screen: no pinch zoom, panning, text
@@ -85,14 +86,17 @@
     .header-row .rule { width: 485.375px; height: 40px; }
     .title {
       display: grid; padding-bottom: 20px; margin: 0;
-      font: 400 200px/1 var(--font-mono); letter-spacing: -2px; text-transform: uppercase;
+      font: 400 86px/1.25 var(--font-mono); letter-spacing: -2px; text-transform: uppercase;
     }
     /* One filled layer under three hollow ones, each nudged a few pixels. */
-    .title span { grid-area: 1 / 1; width: 890px; }
+    .title > span { grid-area: 1 / 1; width: 890px; }
+    .title-line {display:block;text-align:center;white-space:nowrap;line-height:1.14;}
+    .title {letter-spacing:0;}
+    .title-line b { font-weight:400; }
     .title .fill { margin: 3px 0 0; }
     .title .outline { color: transparent; -webkit-text-stroke: 1px var(--text-primary); }
-    .title .outline:nth-child(3) { margin: 10px 0 0 6px; }
-    .title .outline:nth-child(4) { margin: 4px 0 0 12px; }
+    .title .outline:nth-child(3) { margin: 4px 0 0 3px; }
+    .title .outline:nth-child(4) { margin: 2px 0 0 5px; }
     .tagline { display: flex; align-items: center; gap: 17.28px; margin: 0; font: 400 40px/1 var(--font-mono); letter-spacing: 2px; text-transform: uppercase; }
     .tagline i { flex: 1; height: 2px; background: var(--text-primary); opacity: .6; }
 
@@ -145,6 +149,9 @@
     .marquee { position: fixed; left: 0; right: 0; overflow: hidden; height: calc(32px * var(--s, 1)); }
     .marquee.top { top: calc(40px * var(--s, 1)); }
     .marquee.bottom { bottom: calc(40px * var(--s, 1)); background:rgb(9 10 16 / 72%); box-shadow:0 0 14px 8px rgb(9 10 16 / 35%); }
+    html[data-outer-logos="true"] .marquee {display:none;}
+    html[data-outer-logos="true"],html[data-outer-logos="true"] body {background:transparent;}
+    html[data-outer-logos="true"] .viewport-glow {display:none;}
     .marquee-track { display: flex; width: max-content; height: 100%; }
     .marquee-track.is-running { animation: marquee-left var(--marquee-duration, 30s) linear infinite; }
     .marquee.bottom .marquee-track.is-running { animation-name: marquee-right; }
@@ -172,7 +179,7 @@
 
   </div></div>
 
-  <main class="screensaver" aria-label="Crash Course: no lost state">
+  <main class="screensaver" aria-label="What if your code never failed: no lost state">
     <svg class="stage-art orbits" viewBox="0 0 1080 1920">
       <defs>
         <!-- One wireframe planet, radius 1; each <use> scales and colours it.
@@ -218,10 +225,10 @@
         <img class="rule" src="art/header-rule.svg" alt="">
       </div>
       <h1 class="title">
-        <span class="fill">Crash<br>Course</span>
-        <span class="outline" aria-hidden="true">Crash<br>Course</span>
-        <span class="outline" aria-hidden="true">Crash<br>Course</span>
-        <span class="outline" aria-hidden="true">Crash<br>Course</span>
+        <span class="fill"><span class="title-line"><b>WHAT</b> <b>IF</b> <b>YOUR</b></span><span class="title-line"><b>CODE</b> <b>NEVER</b> <b>FAILED</b></span></span>
+        <span class="outline" aria-hidden="true"><span class="title-line"><b>WHAT</b> <b>IF</b> <b>YOUR</b></span><span class="title-line"><b>CODE</b> <b>NEVER</b> <b>FAILED</b></span></span>
+        <span class="outline" aria-hidden="true"><span class="title-line"><b>WHAT</b> <b>IF</b> <b>YOUR</b></span><span class="title-line"><b>CODE</b> <b>NEVER</b> <b>FAILED</b></span></span>
+        <span class="outline" aria-hidden="true"><span class="title-line"><b>WHAT</b> <b>IF</b> <b>YOUR</b></span><span class="title-line"><b>CODE</b> <b>NEVER</b> <b>FAILED</b></span></span>
       </h1>
       <p class="tagline">No <i></i> Lost <i></i> State</p>
     </header>
@@ -250,6 +257,7 @@
   <div class="marquee bottom" aria-hidden="true"><div class="marquee-track"></div></div>
 
   <script src="../../assets/js/starfield.js"></script>
+  <script src="headlines.js"></script>
   <script src="./navigation.js"></script>
   <script src="preview-rotation.js"></script>
   <script src="asteroid-bounds.js"></script>
@@ -293,9 +301,31 @@
     const ambient = document.querySelector(".ambient-artboard");
     let ambientWidth = 1080, ambientHeight = 1920;
 
-    // Fit the 1080 x 1920 stage inside the window.
+    // Decorations fill the full window. Fit only the interactive stage below
+    // the outer announcement, so asteroids are never clipped at its margin.
+    let outerLayout = null;
     function fit() {
-      scale = Math.min(innerWidth / 1080, innerHeight / 1920);
+      outerLayout = null;
+      let top = 0, bottom = 0;
+      try {
+        const host = window.frameElement?.closest('.announced-screensaver');
+        const banner = host?.querySelector('.announcement-slot');
+        if (host && banner) {
+          const frame = window.frameElement.getBoundingClientRect();
+          const ratio = innerHeight / frame.height;
+          const bounds = element => element.getBoundingClientRect();
+          top = (bounds(banner).bottom - frame.top) * ratio + parseFloat(getComputedStyle(banner).marginBottom);
+          bottom = parseFloat(getComputedStyle(host).paddingBottom);
+          outerLayout = {
+            top: (bounds(host.querySelector('.customer-marquee.top')).bottom - frame.top) * ratio,
+            bottom: (bounds(host.querySelector('.customer-marquee.bottom')).top - frame.top) * ratio,
+          };
+        }
+      } catch { /* Standalone or cross-origin embeds keep their original layout. */ }
+      top = Math.max(0, Math.min(top, innerHeight - 1));
+      bottom = Math.max(0, Math.min(bottom, innerHeight - top - 1));
+      scale = Math.min(innerWidth / 1080, (innerHeight - top - bottom) / 1920);
+      document.querySelector('.screensaver').style.top = `${top + (innerHeight - top - bottom) / 2}px`;
       document.documentElement.style.setProperty("--s", scale);
       ambientWidth = innerWidth / scale; ambientHeight = innerHeight / scale;
       ambient.style.width = `${ambientWidth}px`; ambient.style.height = `${ambientHeight}px`;
@@ -323,6 +353,15 @@
     }
 
     fit();
+    try {
+      const host = window.frameElement?.closest('.announced-screensaver');
+      if (host) {
+        const observer = new ResizeObserver(start);
+        observer.observe(host);
+        observer.observe(host.querySelector('.announcement-slot'));
+        addEventListener('pagehide', () => observer.disconnect(), {once:true});
+      }
+    } catch { /* A standalone screensaver needs only its own resize handler. */ }
     // Wait for every logo to load so the measured widths are real; a logo that fails
     // to load is left out rather than holding up the strips.
     Promise.allSettled(logoImages.map(img => img.decode())).then(results => {
@@ -730,8 +769,8 @@
     // towards `toward` (a corner of the screen) by 12-22% of its length, and the rock
     // turns slowly on the way. `fade` fades it in and out at the ends.
     function arc([fromX, fromY], [toX, toY], [towardX, towardY], { turn, spin, fade, width=94.26 }) {
-      const top=document.querySelector(".marquee.top").getBoundingClientRect().bottom/scale;
-      const bottom=document.querySelector(".marquee.bottom").getBoundingClientRect().top/scale;
+      const top=(outerLayout?.top ?? document.querySelector(".marquee.top").getBoundingClientRect().bottom)/scale;
+      const bottom=(outerLayout?.bottom ?? (document.querySelector(".marquee.bottom").getBoundingClientRect().top || innerHeight))/scale;
       const safe=window.asteroidTravelBounds(top,bottom,width);
       const midX = (fromX + toX) / 2, midY = (fromY + toY) / 2;
       const len = Math.hypot(toX - fromX, toY - fromY);

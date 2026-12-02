@@ -99,12 +99,17 @@ KEEPALIVE = b": keepalive\n\n"
 
 DEMO_UI_DIST = Path(__file__).parent / "ui_dist"
 # Added to the console's page so each view can open the same session in the other.
-CONSOLE_BACK_LINK = """<a id="demo-view-link" href="../" style="position:fixed;right:150px;top:12px;z-index:9999;
+CONSOLE_BACK_LINK = """<button id="demo-view-link" type="button" style="position:fixed;right:150px;top:12px;z-index:9999;
 padding:6px 10px;font:500 12px/1 'Noto Sans Mono',ui-monospace,monospace;color:#f8fafc;
-background:#141414;border:1px solid #6169ed;text-decoration:none">&larr; Demo view</a>
-<script>document.getElementById("demo-view-link").addEventListener("click", (event) => {
-  const s = new URLSearchParams(location.search).get("s");
-  event.currentTarget.href = "../" + (s ? "?s=" + encodeURIComponent(s) : ""); });</script>
+background:#141414;border:1px solid #6169ed">&larr; Trip view</button>
+<script>document.getElementById("demo-view-link").addEventListener("click", () => {
+  const target = new URL("../", location.href);
+  const current = new URL(location.href).searchParams;
+  for (const key of ["s", "booth", "sharedStage", "station", "persona"]) {
+    const value = current.get(key); if (value) target.searchParams.set(key, value);
+  }
+  location.assign(target.href);
+});</script>
 """
 
 
@@ -376,6 +381,21 @@ def create_app() -> FastAPI:
         await require_owned(temporal(), prefix, session_id)
         await temporal().get_workflow_handle(session_id).signal("close")
         return JSONResponse({"ok": True}, headers=NO_STORE)
+
+    @api.post("/sessions/{session_id}/finish")
+    async def finish_session(session_id: str, prefix: Owner):
+        """Cancel this owned trip, including an active turn, rather than drain it."""
+        await require_owned(temporal(), prefix, session_id)
+        state = await _workflow_execution_state(temporal(), session_id)
+        if not state["closed"]:
+            try:
+                await temporal().get_workflow_handle(session_id).cancel()
+            except RPCError as error:
+                if error.status != RPCStatusCode.NOT_FOUND:
+                    raise
+            state = await _workflow_execution_state(temporal(), session_id)
+        # The UI waits for closed=True before saying the agent has stopped.
+        return JSONResponse(state, status_code=200 if state["closed"] else 202, headers=NO_STORE)
 
     @api.get("/agent-interface/{session_id}")
     async def agent_interface(session_id: str, prefix: Owner):

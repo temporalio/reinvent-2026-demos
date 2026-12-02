@@ -252,3 +252,35 @@ Temporal UI's internal navigation. It changes input behavior without restyling t
 Temporal UI. Run **Update & Restart Booth** on each station to refresh its local
 launcher and gesture script; updating the hosted build alone does not refresh a
 managed station's locally served launcher.
+
+## Collect photos on the laptop
+
+Update the controller and each Mini to supervisor v13. Open the laptop's
+`http://localhost:15102/config`, unlock **Station supervisor** with your existing
+operator key, and click **Collect Photo Booth photos from all booths**. Selecting
+one station offers the same button for that booth only.
+
+The copies appear in Finder under:
+
+```
+~/riv/photos/booth-1/YYYY-MM-DD/<capture-id>/original.jpg
+~/riv/photos/booth-1/YYYY-MM-DD/<capture-id>/strip.jpg
+```
+
+Booth numbers and dates come from the station and its original capture date.
+The console reports copied files and files already saved. Disconnected stations
+remain queued; interrupted transfers resume automatically. A new collection skips
+matching files and includes strips that finished since the last collection.
+The originals stay on the Minis. No files are automatically deleted.
+
+The controller's native Docker setup mounts this host folder explicitly so the
+copies survive container replacement and remain available after the event. These
+are staff review copies; they are not served through an HTTP download route.
+
+Refreshing the laptop control page does not stop collection. Jobs live in the
+controller database, and paired supervisors upload independently while the
+controller stack is running. Refreshing only locks the browser controls again.
+
+Photo uploads have separate per-booth rate limits. Docker Desktop may present all
+LAN stations as one source IP, so uploads must not share the heartbeat limiter.
+The regression check is `python scripts/local/test_upload_rate_limits.py`.

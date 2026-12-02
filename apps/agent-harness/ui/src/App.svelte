@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createHarnessContext } from "@temporalio/agent-harness-svelte";
-  import { createTrip, loadView, newSessionId, travelerNames, tripCities, tripPrompt, type PageView, type TripPlan } from "./api.ts";
+  import { createTrip, finishTrip, loadView, newSessionId, travelerNames, tripCities, tripPrompt, type PageView, type TripPlan } from "./api.ts";
   import logo from "./assets/temporal-logo.svg";
   import { motion, toggleMotion } from "./motion.svelte.ts";
   import Backdrop from "./Backdrop.svelte";
@@ -16,6 +16,25 @@
   let previewNotice = $state<string | null>(null);
   let formOpen = $state(false);
   let refreshing = $state(false);
+  let finishing = $state(false);
+  let finishNotice = $state<string | null>(null);
+  const finishedSessions = new Set<string>();
+  function preserveFinished(loaded:PageView):PageView {
+    return {...loaded,sessions:loaded.sessions.map(item=>finishedSessions.has(item.workflow_id)?{...item,closed:true}:item)};
+  }
+  async function endTrip() {
+    if(!sessionId||finishing)return;
+    const id=sessionId;finishing=true;loadError=null;finishNotice=null;
+    try {
+      await finishTrip(id);
+      finishedSessions.add(id);
+      if(view)view=preserveFinished(view);
+      firstMessage=null;
+      await allTrips();
+      finishNotice="Trip ended. Thanks for exploring with Ziggy!";
+    }catch(error){loadError=error instanceof Error?error.message:"Couldn't end this trip. Please try again.";}
+    finally{finishing=false;}
+  }
   let firstMessage = $state<string | null>(null);
   let traveler = $state(travelerNames[0]);
   let origin = $state(tripCities[0]);
@@ -34,10 +53,10 @@
     refreshing=true;
     sessionId=null;runId=null;firstMessage=null;formOpen=false;loadError=null;
     const url=new URL(location.href);url.searchParams.delete('s');history.replaceState(null,'',url);
-    try{view=await loadView();}catch(error){loadError=error instanceof Error?error.message:'Could not load trips.';}
+    try{view=preserveFinished(await loadView());}catch(error){loadError=error instanceof Error?error.message:'Could not load trips.';}
     finally{refreshing=false;}
   }
-  function newTrip(){sessionId=null;runId=null;firstMessage=null;formOpen=true;loadError=null;}
+  function newTrip(){finishNotice=null;sessionId=null;runId=null;firstMessage=null;formOpen=true;loadError=null;}
   async function startTrip(event:SubmitEvent) {
     event.preventDefault();
     if(!view||preview!==false||creating||origin===destination)return;
@@ -61,6 +80,14 @@
     }
   },(error:Error)=>loadError=error.message);
 
+  function openConsole() {
+    const target=new URL('console/',location.href);
+    const current=new URL(location.href).searchParams;
+    for(const key of ['booth','sharedStage','station','persona']){const value=current.get(key);if(value)target.searchParams.set(key,value);}
+    if(sessionId)target.searchParams.set('s',sessionId);
+    location.assign(target.href);
+  }
+
   const workflowLink=$derived(view&&sessionId?`${view.temporal_ui_url}/workflows/${encodeURIComponent(sessionId)}`+(runId?`/${encodeURIComponent(runId)}/timeline`:''):null);
 </script>
 
@@ -69,18 +96,20 @@
   <header class="topbar">
     <div class="brand"><img src={logo} alt="Temporal" width="132" height="34"/><div><p class="eyebrow">Agent Harness · Human in the loop</p><h1 class="title">Ziggy, a durable travel agent</h1></div></div>
     <nav class="links" aria-label="Views">
-      <button class="button secondary" onclick={()=>void allTrips()} disabled={creating!==null}>All trips</button>
+      <button class="button secondary" onclick={()=>void allTrips()} disabled={creating!==null||finishing}>All trips</button>
+      <button type="button" class="button secondary" data-booth-harness-console onclick={openConsole} disabled={finishing}>Harness console</button>
       <!-- A button, not a link, so a kiosk shows no URL under a finger; the booth routes data-booth-href. -->
       {#if workflowLink}<button type="button" data-booth-workflow="true" class="button secondary" data-booth-href={workflowLink} onclick={()=>window.open(workflowLink,'_blank','noreferrer')}>View workflow</button>{/if}
       {#if !motion.reduced}<button class="button secondary" aria-pressed={motion.paused} onclick={toggleMotion}>{motion.paused?'Play motion':'Pause motion'}</button>{/if}
-      <button class="button primary" onclick={newTrip} disabled={!view||creating!==null}>New trip</button>
+      <button class="button primary" onclick={newTrip} disabled={!view||creating!==null||finishing}>New trip</button>
     </nav>
+      {#if sessionId&&!current?.closed&&!preview}<button class="button primary" type="button" onclick={()=>void endTrip()} disabled={finishing}>{finishing?'Ending trip…':'Pretend the Trip is Over'}</button>{/if}
   </header>
-  <p class="harness-console-note">In a production system you could view the Harness Console for information and debugging.</p>
   {#if previewNotice}<aside class="card booth-native-notice" role="status">{previewNotice}</aside>{/if}
+  {#if finishNotice}<p class="card" role="status">{finishNotice}</p>{/if}
   {#if loadError}<div class="card failure" role="alert">{loadError}</div>{/if}
   {#if sessionId && !preview}
-    {#key sessionId}<Trip {sessionId} {runId} initialPrompt={firstMessage} onInitialSent={()=>firstMessage=null} readOnly={!!current?.closed}/>{/key}
+    {#key sessionId}<Trip {sessionId} {runId} initialPrompt={firstMessage} onInitialSent={()=>firstMessage=null} readOnly={finishing||!!current?.closed}/>{/key}
   {:else if formOpen}
     <main class="trip-lobby">
       <section class="card trip-start"><p class="eyebrow">{stationLabel} / New simulated trip</p><h2>Where are we going?</h2>
@@ -102,9 +131,8 @@
         <p class="muted">Choose a trip to review or continue, or start a new one. Showing up to 50 recent trips on this station.</p>
         <div class="trip-list" aria-label="Trips on this station">
           {#each trips as trip (trip.workflow_id)}
-            <button class="trip-summary" onclick={()=>{firstMessage=null;show(trip.workflow_id,trip.run_id??null)}}>
+            <button class="trip-summary" title={trip.closed?'Ended trip · review':'Open trip · continue'} onclick={()=>{firstMessage=null;show(trip.workflow_id,trip.run_id??null)}}>
               <strong>{trip.plan?.traveler_name??'Earlier trip'}</strong><span>{trip.plan?.origin_city??'Travel conversation'}{trip.plan?.destination_city?` → ${trip.plan.destination_city}`:''}</span>
-              <small>{new Date(trip.created_at*1000).toLocaleString()} · {trip.closed?'Ended / review':'Open / continue'}</small>
             </button>
           {:else}<p class="muted">{view?'No trips yet on this station.':'Loading trips…'}</p>{/each}
         </div>
@@ -113,7 +141,3 @@
     </main>
   {/if}
 </div>
-
-<style>
-  .harness-console-note { margin:.25rem 0 .75rem; color:var(--text-muted,#aaa); font-size:.85rem; }
-</style>

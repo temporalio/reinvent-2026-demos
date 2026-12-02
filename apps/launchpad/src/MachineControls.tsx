@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import type {StationId} from './stationControl'
 
 type MachineStatus={status?:{mode?:string;preference?:string;error?:string;ack?:string;version?:string;installed_revision?:string;update_state?:string;update_message?:string;update_revision?:string;update_id?:string;browser_running?:boolean};last_seen:number|null;command?:{id:string;kind:string;expires:number}}
-type Fleet={stations:Partial<Record<StationId,MachineStatus>>;server_time:number;main_revision?:{sha:string|null;checked_at:number|null;checking:boolean;error:boolean;stale:boolean}}
+type Fleet={stations:Partial<Record<StationId,MachineStatus>>;server_time:number;photos?:{directory:string;stations:Record<string,{state:string;copied:number;skipped:number;error:string}>};main_revision?:{sha:string|null;checked_at:number|null;checking:boolean;error:boolean;stale:boolean}}
 function bytesHex(value:ArrayBuffer){return [...new Uint8Array(value)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 async function request(key:string,body:unknown):Promise<Fleet>{
  if(!/^[a-f0-9]{64}$/.test(key))throw Error('Enter the laptop’s 64-character machine operator key.')
@@ -39,6 +39,7 @@ export function MachineControls({target}:{target:'global'|StationId}){
   return()=>{disposed=true;clearInterval(timer)}
  },[key,unlocked])
  async function unlock(){setBusy(true);setError('');try{setFleet(await request(key,{action:'status'}));setUnlocked(true)}catch(e){setError(e instanceof Error?e.message:'Could not unlock machine controls.')}finally{setBusy(false)}}
+ async function collectPhotos(){setBusy(true);setError('');try{setFleet(await request(key,{action:'collect-photos',target:target==='global'?'all':target}))}catch(e){setError(e instanceof Error?e.message:'Could not start photo collection.')}finally{setBusy(false)}}
  async function send(kind:string){setBusy(true);setError('');try{setFleet(await request(key,{action:'command',target:target==='global'?'all':target,kind}));setConfirm(null)}catch(e){setError(e instanceof Error?e.message:'Command was not sent.')}finally{setBusy(false)}}
  if(!laptop)return null
  const updateBusy=Object.values(fleet?.stations??{}).some(row=>row&&((row.status?.update_state==='updating'&&!!row.last_seen&&Date.now()/1000-row.last_seen<12)||(row.command?.kind==='update'&&row.command.expires>Date.now()/1000&&!(row.status?.update_id===row.command.id&&['complete','failed'].includes(row.status?.update_state??'')))))
@@ -53,6 +54,7 @@ export function MachineControls({target}:{target:'global'|StationId}){
  {target!=='global'&&updateBusy&&<p className="control-muted">Wait for the current station update to finish before updating another.</p>}
  {target!=='global'&&!canUpdate&&<p className="control-muted">Updates need a connected station with the latest supervisor. Run the updated local.sh once on that Mac to install it.</p>}
  {confirm&&<div role="alert"><p>{confirm==='update'?'Fetch main, rebuild the local containers and restart the booth':confirm==='restart'?'Restart the booth browser':`Switch the actual demo runtime (${confirm})`} on {target==='global'?'all four stations':`station ${target}`}? The current screen will close; recorded Workflows remain in their original runtime.</p><button type="button" disabled={busy} onClick={()=>void send(confirm)}>Confirm</button><button type="button" onClick={()=>setConfirm(null)}>Cancel</button></div>}
+ <section aria-label="Photo Booth collection"><h4>Photo Booth copies</h4><button type="button" disabled={busy} onClick={()=>void collectPhotos()}>Collect Photo Booth photos{target==='global'?' from all booths':` from booth ${target}`}</button><p className="control-muted">Copies originals and finished strips to ~/riv/photos/booth-number/date/capture on this laptop. Existing copies are skipped. Photos stay on the stations. Disconnected stations will send when they reconnect. Install supervisor v13 or later on each Mini first.</p>{ids.map(id=>{const photo=fleet?.photos?.stations[id];return photo?<p key={id} role="status">Booth {id}: {photo.state} · {photo.copied} copied · {photo.skipped} already saved{photo.error?` · ${photo.error}`:''}{Number(fleet?.stations[id]?.status?.version??0)<13?' · update supervisor required':''}</p>:null})}</section>
  <button type="button" onClick={()=>{setUnlocked(false);setKey('');setFleet(null)}}>Lock machine controls</button></>}
  {error&&<p role="alert" className="control-error">{error}</p>}
  </section>
