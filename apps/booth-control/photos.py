@@ -55,7 +55,11 @@ class Photos:
             directory = directory / part
             if directory.is_symlink():
                 raise ValueError('Photo destination must not contain symlinks.')
+            created = not directory.exists()
             directory.mkdir(mode=0o770, parents=True, exist_ok=True)
+            if created:
+                # Docker's umask otherwise removes the host group's write bit.
+                directory.chmod(0o770)
         target = directory / name
         if target.is_symlink() or target.with_suffix('.part').is_symlink():
             raise ValueError('Photo destination must not contain symlinks.')

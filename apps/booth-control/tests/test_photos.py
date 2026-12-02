@@ -60,6 +60,7 @@ class PhotoTests(unittest.TestCase):
         self.finish(job)
         target = Path(self.temp.name) / 'photos/booth-1/2026-12-01/12345678-1234-1234-1234-123456789abc/original.jpg'
         self.assertEqual(target.read_bytes(), PHOTO)
+        self.assertEqual(target.parent.stat().st_mode & 0o777, 0o770)
         self.assertIsNone(self.request('1', {})['photo_job'])
         report = self.request('operator', {'action': 'status'})['photos']['stations']['1']
         self.assertEqual((report['state'], report['copied']), ('complete', 1))
