@@ -1,6 +1,6 @@
-# Local screensaver headline exploration
+# Screensaver headlines
 
-Local branch only. Do not push, open a PR, merge or deploy this experiment.
+The seven-variant design was approved for merging after local preview.
 
 Rotate the headline once each time the screensaver document opens. Store only the
 next index in sessionStorage, so a tab follows a predictable sequence. Keep each
@@ -15,11 +15,10 @@ and let the heading take only the height its lines need. Keep the original
 spacing between the Temporal logo, headline and NO LOST STATE tagline; do not
 reserve extra space for the one-line Crash Course variant.
 
-Open /screensaver/headline-exploration.html for a staff-only local comparison
+Open /screensaver/headline-exploration.html for the optional comparison
 page with message buttons and a next-visit button. An optional ?headline=payments
 on the launcher previews a specific variant without advancing the visit sequence.
 
-This is visual copy exploration, not a claim that business operations cannot fail.
 The preview checks fit, return behavior and the unchanged demo-launch interaction.
 
 Use the same font size on both lines of each phrase. Fit the longer line to the

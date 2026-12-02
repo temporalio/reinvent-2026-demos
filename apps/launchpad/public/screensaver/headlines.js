@@ -1,4 +1,4 @@
-/* Local exploration: choose one headline per screensaver visit, never on a timer. */
+/* Choose one approved headline per screensaver visit, never on a timer. */
 (function(){
  const headlines=[
   {id:'crash-course',label:'Crash Course',lines:['CRASH COURSE']},
