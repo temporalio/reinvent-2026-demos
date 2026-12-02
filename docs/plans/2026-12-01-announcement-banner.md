@@ -1,8 +1,8 @@
 # Announcement banner draft
 
-Do not merge yet. Final copy is TBD. Edit
+Do not merge yet. Event copy is supplied; visual approval is pending. Edit
 `apps/launchpad/src/announcement.json` (`messages`, each with `line1` and optional `line2`, plus `enabled`)
-before approving the PR. It deliberately contains obvious placeholder copy.
+before approving the PR if event details change.
 
 Visual order on demo and Whiteboard screens:
 
@@ -14,8 +14,8 @@ Visual order on demo and Whiteboard screens:
 6. Button row if that station uses bottom navigation.
 7. Lower scrolling customer logos.
 
-Both text lines use the same font, slightly larger than the demo name. Copy can
-wrap without clipping. Multiple messages rotate every 30 seconds: the whole bar
+Both lines use the same font family. The date/time is 20% smaller than the
+description. The supplied descriptions fit on one line at the booth width. Multiple messages rotate every 30 seconds: the whole bar
 slides out while the next slides in over 450ms. The tallest message reserves space
 so the iframe never shifts during rotation. Reduced motion uses an instant swap;
 a single message stays still. There are no external requests or markup renderer.
@@ -61,3 +61,8 @@ The screensaver uses the shared demo backdrop behind its banner and transparent
 inner page, so the space-and-glow artwork continues behind the top area. Its
 heading reads WHAT IF YOUR / CODE NEVER FAILED at 124px / 86px on the 1080px artboard,
 with three words spaced across each line.
+
+The draft now includes the three Dec 2/3 event announcements. Date/time is 80%
+of the message size. Each description stays on one line; its font follows the
+banner width so the longest supplied message fits the booth screen. Still held
+for approval; do not merge automatically.

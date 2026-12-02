@@ -2,12 +2,16 @@
   "enabled": true,
   "messages": [
     {
-      "line1": "Announcement text goes here",
-      "line2": "Optional second line goes here"
+      "line1": "Wed Dec 2, 2pm-2:30pm:",
+      "line2": "Grid Dynamics, Temporal partner, booth demo"
     },
     {
-      "line1": "Another announcement goes here",
-      "line2": "The next message appears every 30 seconds"
+      "line1": "Wed Dec 2, 6pm-8:30pm:",
+      "line2": "Partner Happy Hour, ask us for details!"
+    },
+    {
+      "line1": "Thu Dec 3, 3pm-4:30pm:",
+      "line2": "The Future of Agent Infrastructure, ask us for details!"
     }
   ]
 }
