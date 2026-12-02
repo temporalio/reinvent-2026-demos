@@ -1,3 +1,5 @@
+import {AnnouncementScreensaver} from './AnnouncementScreensaver'
+import {AnnouncementBanner} from './AnnouncementBanner'
 import {useEffect,useState} from 'react'
 import catalog from './catalog.json'
 import {DemoStage} from './DemoStage'
@@ -28,13 +30,14 @@ export function StationPreview({display,label,onBack,navigationPosition='bottom'
     return ()=>controller.abort()
   },[])
   const navigation=<footer className="preview-footer"><span className="preview-caption">{label} · unsaved position preview</span><div className="preview-footer-actions"><button type="button" aria-label="Back to station controls" title="Back to station controls" onClick={onBack}>←</button><button type="button" onClick={()=>setAttract(true)}>Screensaver</button><button type="button" className="ziggy-settings" aria-label="Return to station controls" onClick={onBack}><img src="/assets/brand/ziggy-face.png" alt="" /></button></div></footer>
-  if(attract)return <div data-navigation-position={navigationPosition} className="station-preview station-preview-attract"><iframe className="attract" title="Screensaver staff preview" src="/screensaver/index.html" onLoad={event=>{
+  if(attract)return <div data-navigation-position={navigationPosition} className="station-preview station-preview-attract"><AnnouncementScreensaver title="Screensaver staff preview" src="/screensaver/index.html" onLoad={event=>{
     event.currentTarget.contentDocument?.addEventListener('reinvent:exit',onBack,{once:true})
   }} />{navigation}</div>
   return <div data-navigation-position={navigationPosition} className="launchpad station-preview" aria-label={`${label} position preview`}>
     <LogoMarquee side="top"/><LogoMarquee side="bottom"/>
-    <header><img src="/assets/brand/temporal-logo.svg" alt="Temporal"/><h1 className="demo-title">{tacos.title}</h1></header>
+    <AnnouncementBanner />
     {navigationPosition==='top'&&navigation}
+    <header><img src="/assets/brand/temporal-logo.svg" alt="Temporal"/><h1 className="demo-title">{tacos.title}</h1></header>
     <DisplayArea display={display} mode="demo">
       {failed?<p className="preview-unavailable" role="alert">Runtime settings could not be loaded. Return to controls and try the preview again.</p>:!runtime?<p className="preview-unavailable" role="status">Loading Tacos preview…</p>:runtime.unavailable?<p className="preview-unavailable" role="status">Tacos is not running in this environment. Start the demo before previewing its position.</p>:<DemoStage demo={tacos} persona="Captain" temporalUi={runtime.temporalUi} temporalZoom={display.temporal_ui_zoom} notice={runtime.notice}/>}
     </DisplayArea>

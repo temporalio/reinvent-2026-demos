@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="../../assets/css/temporal-theme.css">
   <link rel="stylesheet" href="../../assets/css/temporal-components.css">
   <link rel="stylesheet" href="../../assets/css/cosmic-pop-theme.css">
+  <script>document.documentElement.dataset.outerLogos = new URLSearchParams(location.search).get("outerLogos") === "1" ? "true" : "false";</script>
   <style>
     html, body { height: 100%; overflow: hidden; }
     /* Built for a 65" portrait multitouch screen: no pinch zoom, panning, text
@@ -85,14 +86,17 @@
     .header-row .rule { width: 485.375px; height: 40px; }
     .title {
       display: grid; padding-bottom: 20px; margin: 0;
-      font: 400 200px/1 var(--font-mono); letter-spacing: -2px; text-transform: uppercase;
+      font: 400 86px/1.25 var(--font-mono); letter-spacing: -2px; text-transform: uppercase;
     }
     /* One filled layer under three hollow ones, each nudged a few pixels. */
-    .title span { grid-area: 1 / 1; width: 890px; }
+    .title > span { grid-area: 1 / 1; width: 890px; }
+    .title-line { display:flex; justify-content:space-between; white-space:nowrap; }
+    .title-line:first-child {font-size:124px;}
+    .title-line b { font-weight:400; }
     .title .fill { margin: 3px 0 0; }
     .title .outline { color: transparent; -webkit-text-stroke: 1px var(--text-primary); }
-    .title .outline:nth-child(3) { margin: 10px 0 0 6px; }
-    .title .outline:nth-child(4) { margin: 4px 0 0 12px; }
+    .title .outline:nth-child(3) { margin: 4px 0 0 3px; }
+    .title .outline:nth-child(4) { margin: 2px 0 0 5px; }
     .tagline { display: flex; align-items: center; gap: 17.28px; margin: 0; font: 400 40px/1 var(--font-mono); letter-spacing: 2px; text-transform: uppercase; }
     .tagline i { flex: 1; height: 2px; background: var(--text-primary); opacity: .6; }
 
@@ -145,6 +149,9 @@
     .marquee { position: fixed; left: 0; right: 0; overflow: hidden; height: calc(32px * var(--s, 1)); }
     .marquee.top { top: calc(40px * var(--s, 1)); }
     .marquee.bottom { bottom: calc(40px * var(--s, 1)); background:rgb(9 10 16 / 72%); box-shadow:0 0 14px 8px rgb(9 10 16 / 35%); }
+    html[data-outer-logos="true"] .marquee {display:none;}
+    html[data-outer-logos="true"],html[data-outer-logos="true"] body {background:transparent;}
+    html[data-outer-logos="true"] .viewport-glow {display:none;}
     .marquee-track { display: flex; width: max-content; height: 100%; }
     .marquee-track.is-running { animation: marquee-left var(--marquee-duration, 30s) linear infinite; }
     .marquee.bottom .marquee-track.is-running { animation-name: marquee-right; }
@@ -172,7 +179,7 @@
 
   </div></div>
 
-  <main class="screensaver" aria-label="Crash Course: no lost state">
+  <main class="screensaver" aria-label="What if your code never failed: no lost state">
     <svg class="stage-art orbits" viewBox="0 0 1080 1920">
       <defs>
         <!-- One wireframe planet, radius 1; each <use> scales and colours it.
@@ -218,10 +225,10 @@
         <img class="rule" src="art/header-rule.svg" alt="">
       </div>
       <h1 class="title">
-        <span class="fill">Crash<br>Course</span>
-        <span class="outline" aria-hidden="true">Crash<br>Course</span>
-        <span class="outline" aria-hidden="true">Crash<br>Course</span>
-        <span class="outline" aria-hidden="true">Crash<br>Course</span>
+        <span class="fill"><span class="title-line"><b>WHAT</b> <b>IF</b> <b>YOUR</b></span><span class="title-line"><b>CODE</b> <b>NEVER</b> <b>FAILED</b></span></span>
+        <span class="outline" aria-hidden="true"><span class="title-line"><b>WHAT</b> <b>IF</b> <b>YOUR</b></span><span class="title-line"><b>CODE</b> <b>NEVER</b> <b>FAILED</b></span></span>
+        <span class="outline" aria-hidden="true"><span class="title-line"><b>WHAT</b> <b>IF</b> <b>YOUR</b></span><span class="title-line"><b>CODE</b> <b>NEVER</b> <b>FAILED</b></span></span>
+        <span class="outline" aria-hidden="true"><span class="title-line"><b>WHAT</b> <b>IF</b> <b>YOUR</b></span><span class="title-line"><b>CODE</b> <b>NEVER</b> <b>FAILED</b></span></span>
       </h1>
       <p class="tagline">No <i></i> Lost <i></i> State</p>
     </header>
