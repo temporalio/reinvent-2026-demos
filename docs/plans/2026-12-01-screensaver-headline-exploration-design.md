@@ -26,3 +26,8 @@ heading width and apply that size to both lines; center shorter lines. Keep ever
 line unwrapped. Balance longer copy as WHAT IF YOUR DATA / PIPELINES NEVER
 FAILED and WHAT IF YOUR AGENT / HARNESS NEVER FAILED. Keep the other
 headlines plural.
+
+The screensaver iframe covers the whole logo frame. Its interactive stage fits
+below the announcement, while decorative asteroids can travel behind the banner
+and its transparent margins up to the outer logo rows. The stage remeasures when
+the announcement or viewport changes size.

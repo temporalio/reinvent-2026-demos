@@ -209,8 +209,8 @@ main.station-surface-video { border:0; background:transparent; overflow:hidden; 
 .announcement-banner > span:first-child {font-size:.8em;font-weight:400;margin-bottom:.18em;}
 
 .announced-screensaver {padding-inline:0;background:var(--surface-page);}
-.announced-screensaver > .announcement-slot {margin-inline:2rem;}
-.announced-screensaver > .attract {flex:1;min-height:0;height:0;}
+.announced-screensaver > .announcement-slot {position:relative;z-index:1;margin-inline:2rem;}
+.announced-screensaver > .attract {position:absolute;inset:0;width:100%;height:100%;z-index:0;}
 
 .announcement-measure {visibility:hidden;pointer-events:none;}
 .announcement-enter {animation:announcement-enter 450ms cubic-bezier(.2,.7,.2,1) both;}
