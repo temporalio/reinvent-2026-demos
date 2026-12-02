@@ -1,15 +1,12 @@
 /* Local exploration: choose one headline per screensaver visit, never on a timer. */
 (function(){
  const headlines=[
-  {id:'crash-course',label:'Crash Course',lines:['CRASH','COURSE']},
+  {id:'crash-course',label:'Crash Course',lines:['CRASH COURSE']},
   {id:'code',label:'Code',lines:['WHAT IF YOUR','CODE NEVER FAILED']},
   {id:'pipelines',label:'Data pipelines',lines:['WHAT IF YOUR DATA','PIPELINES NEVER FAILED']},
   {id:'payments',label:'Payments',lines:['WHAT IF YOUR','PAYMENTS NEVER FAILED']},
   {id:'agents',label:'Agents',lines:['WHAT IF YOUR','AGENTS NEVER FAILED']},
-  {id:'harnesses',label:'Harnesses',lines:['WHAT IF YOUR','HARNESSES NEVER FAILED']},
-  {id:'orders',label:'Orders',lines:['WHAT IF YOUR','ORDERS NEVER GOT LOST']},
-  {id:'reviews',label:'Code reviews',lines:['WHAT IF YOUR CODE','REVIEWS NEVER FAILED']},
-  {id:'loans',label:'Loan workflows',lines:['WHAT IF YOUR LOAN','WORKFLOWS NEVER FAILED']},
+  {id:'harnesses',label:'Agent harness',lines:['WHAT IF YOUR AGENT','HARNESS NEVER FAILED']},
   {id:'hiring',label:'Hiring',lines:["WE’RE HIRING",'ASK FOR MORE DETAILS']},
  ];
  window.headlineExploration=headlines;

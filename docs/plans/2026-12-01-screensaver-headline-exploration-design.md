@@ -8,8 +8,8 @@ headline still during the visit. The existing announcement rotation is separate.
 If storage is unavailable, use Crash Course. Do not launch a matching demo or change
 the selected planet when changing the headline.
 
-Include Crash Course, code, data pipelines, payments, agents, harnesses, orders,
-code reviews, loan workflows and a hiring message. Exclude Photo Booth and Flight
+Include seven choices: Crash Course, code, data pipelines, payments, agents,
+agent harness and a hiring message. Crash Course uses a single line. Exclude Photo Booth and Flight
 Simulator topics. Fit each phrase inside the existing heading width,
 and reserve the old Crash Course height so the tagline and orbit layout stay put.
 
@@ -21,7 +21,7 @@ This is visual copy exploration, not a claim that business operations cannot fai
 The preview checks fit, return behavior and the unchanged demo-launch interaction.
 
 Use the same font size on both lines of each phrase. Fit the longer line to the
-heading width and apply that size to both lines; center shorter lines. Keep both
-lines unwrapped. Balance longer copy as WHAT IF YOUR DATA / PIPELINES NEVER
-FAILED, WHAT IF YOUR CODE / REVIEWS NEVER FAILED, and WHAT IF YOUR LOAN /
-WORKFLOWS NEVER FAILED. Keep the headlines plural.
+heading width and apply that size to both lines; center shorter lines. Keep every
+line unwrapped. Balance longer copy as WHAT IF YOUR DATA / PIPELINES NEVER
+FAILED and WHAT IF YOUR AGENT / HARNESS NEVER FAILED. Keep the other
+headlines plural.

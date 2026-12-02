@@ -5,7 +5,7 @@
 </style></head><body><aside><h1>Headline exploration</h1><p>Local branch only. Pick a message, or use the next-visit button to try the sequence.</p><div id="choices"></div><button id="next">Next screensaver visit →</button><small>The headline stays still during each visit. Announcement rotation is separate.</small></aside><main><iframe title="Booth headline preview" src="/?headline=code"></iframe></main>
 <script>
 const frame=document.querySelector('iframe');
-const choices=[['crash-course','Crash Course'],['code','Code'],['pipelines','Data pipelines'],['payments','Payments'],['agents','Agents'],['harnesses','Harnesses'],['orders','Orders'],['reviews','Code reviews'],['loans','Loan workflows'],['hiring','Hiring']];
+const choices=[['crash-course','Crash Course'],['code','Code'],['pipelines','Data pipelines'],['payments','Payments'],['agents','Agents'],['harnesses','Agent harness'],['hiring','Hiring']];
 for(const [id,label]of choices){const button=document.createElement('button');button.textContent=label;button.dataset.id=id;button.setAttribute('aria-pressed',String(id==='code'));button.onclick=()=>{for(const other of document.querySelectorAll('[data-id]'))other.setAttribute('aria-pressed',String(other===button));frame.src='/?headline='+encodeURIComponent(id)};document.querySelector('#choices').append(button)}
 document.querySelector('#next').onclick=()=>{for(const button of document.querySelectorAll('[data-id]'))button.setAttribute('aria-pressed','false');frame.src='/?headlineVisit='+Date.now()};
 </script></body></html>
