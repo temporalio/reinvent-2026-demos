@@ -1,4 +1,7 @@
 limit_req_zone $binary_remote_addr zone=booth_devices:1m rate=10r/s;
+# Docker Desktop may present all Minis as one source IP. Isolate the four
+# signed photo-upload routes so uploads neither contend nor starve heartbeats.
+limit_req_zone $uri zone=booth_photo_uploads:1m rate=8r/s;
 
 # LAN entry point: no admin UI, login, operator commands, demo APIs or files.
 server {
@@ -22,8 +25,17 @@ server {
     proxy_set_header Host $http_host;
     proxy_pass $controller$request_uri;
   }
-  location ~ ^/control-api/machines/[1-4](/photos)?$ {
+  location ~ ^/control-api/machines/[1-4]/photos$ {
     client_max_body_size 512k;
+    limit_req zone=booth_photo_uploads burst=16 nodelay;
+    limit_except POST { deny all; }
+    set $controller "${CONTROL_HUB_URL}";
+    proxy_set_header Cookie "";
+    proxy_set_header X-Booth-Read-Only 1;
+    proxy_set_header Host $http_host;
+    proxy_pass $controller$request_uri;
+  }
+  location ~ ^/control-api/machines/[1-4]$ {
     limit_except POST { deny all; }
     set $controller "${CONTROL_HUB_URL}";
     proxy_set_header Cookie "";
