@@ -1,13 +1,13 @@
 # Announcement banner draft
 
 Do not merge yet. Final copy is TBD. Edit
-`apps/launchpad/src/announcement.json` (`line1`, optional `line2`, and `enabled`)
+`apps/launchpad/src/announcement.json` (`messages`, each with `line1` and optional `line2`, plus `enabled`)
 before approving the PR. It deliberately contains obvious placeholder copy.
 
 Visual order on demo and Whiteboard screens:
 
 1. Upper scrolling customer logos.
-2. Static announcement: white fill, purple-to-blue gradient border, black text.
+2. Rotating announcement: white fill, purple-to-blue gradient border, black text.
 3. Button row if that station uses top navigation.
 4. Temporal mark and demo name.
 5. Existing adjustable demo area.
@@ -15,8 +15,11 @@ Visual order on demo and Whiteboard screens:
 7. Lower scrolling customer logos.
 
 Both text lines use the same font, slightly larger than the demo name. Copy can
-wrap without clipping. No ticker, new animation, external request or markup
-renderer. Disabled or empty copy removes the banner and its reserved space.
+wrap without clipping. Multiple messages rotate every 30 seconds: the whole bar
+slides out while the next slides in over 450ms. The tallest message reserves space
+so the iframe never shifts during rotation. Reduced motion uses an instant swap;
+a single message stays still. There are no external requests or markup renderer.
+Disabled or empty copy removes the banner and its reserved space.
 
 Include the screensaver in this draft so idle booths also display the message.
 The parent owns the banner and logo rows; the existing screensaver fits into the

@@ -1,5 +1,13 @@
 {
   "enabled": true,
-  "line1": "Announcement text goes here",
-  "line2": "Optional second line goes here"
+  "messages": [
+    {
+      "line1": "Announcement text goes here",
+      "line2": "Optional second line goes here"
+    },
+    {
+      "line1": "Another announcement goes here",
+      "line2": "The next message appears every 30 seconds"
+    }
+  ]
 }
