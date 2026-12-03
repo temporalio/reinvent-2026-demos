@@ -53,3 +53,14 @@ test('default transport calls browser fetch without using the archive as its rec
  globalThis.fetch=function(){assert.ok(this===undefined||this===globalThis);return Promise.resolve(ok({managed:true,photo_archive:true}));};
  try{const archive=new PhotoReviewArchive();assert.equal(await archive.available,true);}finally{globalThis.fetch=previous;}
 });
+test('successful original copy does not show a saved-for-review message',async()=>{
+ const messages=[];
+ const archive=new PhotoReviewArchive(async(path)=>{
+  if(path==='/station-photos/status')return ok({managed:true,photo_archive:true});
+  return ok({saved:true});
+ },m=>messages.push(m));
+ await archive.available;
+ archive.capture(photo);
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert.ok(!messages.some(message=>message==='Original photo saved locally for staff review.'));
+});
