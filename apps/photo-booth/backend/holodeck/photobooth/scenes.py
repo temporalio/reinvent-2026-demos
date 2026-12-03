@@ -180,7 +180,7 @@ GROUP_SCENES = [
     Scene('group_karaoke', 'group_karaoke', 'Space Karaoke', 'the crew sings together on a neon-lit space karaoke stage, standing with microphones and cheering one another on; no table', 'cantina', 'poster'),
     Scene('group_restaurant', 'group_restaurant', 'Galactic Dinner', 'the crew shares a lively meal at a space restaurant with glowing alien food and a window overlooking the stars', 'cantina', 'poster'),
     Scene('group_band', 'group_band', 'The Cosmic Band', 'the crew performs together as a band with colorful instruments on a small futuristic stage', 'cantina', 'poster'),
-    Scene('group_repair', 'group_repair', 'Crew to the Rescue', 'the crew works together to solve a harmless starship problem around a glowing control panel', 'bridge', 'screen'),
+    Scene('group_repair', 'group_repair', 'Crew to the Rescue', 'the crew works together to repair a friendly robot in a colorful futuristic workshop, wearing distinct casual clothing, with no spacecraft or holographic ships', 'bridge', 'screen'),
     Scene('group_jungle', 'group_jungle', 'Jungle Explorers', 'the crew explores a lush alien jungle together, discovering a friendly creature and glowing plants', 'jungle', 'poster'),
     Scene('group_spacewalk', 'group_spacewalk', 'Spacewalk Together', 'the crew works together on a safe spacewalk beside a starship and a luminous blue planet', 'hull', 'visor'),
 ]
@@ -343,7 +343,7 @@ def scene_prompt(scene: Scene, framing: str = "head_shoulders", face_count: int 
                        f"Put person {(frame_index - 1) % count + 1}, counting left to right in the reference, front and center; keep every other face clear and prominent.")
         return (f"Create a single cohesive group photo: {scene.action}. Include all {count} selected people from the reference, "
                 f"preserve each recognizable face and hairstyle, and do not add or omit people. {composition} "
-                "Friendly, colorful science-fiction adventure, natural group proportions, no text or watermarks, wide 16:9 composition.")
+                "Original, colorful science-fiction adventure with invented costumes and spacecraft; no logos, badges, uniforms, ships, characters, or designs from Star Trek or any existing franchise. No text or watermarks. Natural group proportions, wide 16:9 composition.")
     art = ""
     if capture_key:
         from .art_direction import varied_scene
