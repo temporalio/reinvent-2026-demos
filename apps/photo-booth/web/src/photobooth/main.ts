@@ -2,13 +2,14 @@ import '../shared/theme.css';
 import './photobooth.css';
 import { h, mount, sleep } from '../shared/dom';
 import { api, poll, withBase } from '../shared/api';
-import { ApiError, requiresEmailAtCapture } from '../shared/httpError';
+import { ApiError } from '../shared/httpError';
 import { installChrome } from '../shared/chrome';
 import { onScreenKeyboard } from '../shared/keyboard';
 import { CONSENT_TEXT_VERSION, consentNote } from '../shared/consent';
 import { openCamera, type CameraSource } from './camera';
 import { shutter, tick } from './sound';
 import { PhotoReviewArchive } from './reviewArchive';
+import { createFaceReference, prominentFaceIndexes, validFaceBoxes, type FaceBox } from './groupFaces';
 
 // Flow: camera → countdown → review → generation + email entry → finished strip.
 
@@ -51,8 +52,10 @@ const STALL_MS = 45_000; // Explain slow progress while continuing to check the 
 // ---------- State ----------
 const root = document.getElementById('app')!;
 let camera: CameraSource | null = null;
-let retakesLeft = 1;
+let retakesLeft = 2;
 let photo = '';
+let selectedPeople = 0;
+let groupCapture = true;
 let email = '';
 let cleanups: (() => void)[] = [];
 let disposed=false;
@@ -84,16 +87,18 @@ function reset(): void {
   detailsVisible = false;
   captureID = null;
   archive.reset();
-  retakesLeft = 1;
+  retakesLeft = 2;
   photo = '';
+  selectedPeople = 0;
+  groupCapture = true;
   email = '';
-  void attract();
+  askEmail();
 }
 
-function viewfinder(content: Node, overlay?: Node | null): HTMLElement {
+function viewfinder(content: Node, overlay?: Node | null, wide = false): HTMLElement {
   // Re-attaching a <video> can pause it; nudge it back to playing.
   if (content instanceof HTMLVideoElement) queueMicrotask(() => void content.play().catch(() => undefined));
-  return h('div', { class: 'pb-viewfinder' }, content, h('div', { class: 'pb-brackets' }, h('i')), overlay ?? null);
+  return h('div', { class: wide ? 'pb-viewfinder pb-wide' : 'pb-viewfinder' }, content, h('div', { class: 'pb-brackets' }, h('i')), overlay ?? null);
 }
 
 function header(title: string, sub?: string): HTMLElement {
@@ -103,8 +108,16 @@ function header(title: string, sub?: string): HTMLElement {
     sub ? h('p', { class: 'dim', style: 'margin:0;font-size:calc(var(--u)*2.2)' }, sub) : null);
 }
 
-// ---------- 1. Attract ----------
-async function attract(): Promise<void> {
+// ---------- 1. Email, then camera ----------
+function askEmail(): void {
+  const kb = onScreenKeyboard({mode:'email', initial:email, placeholder:'you@company.com', submitLabel:'Continue',
+    onSubmit:value => { email=value; void showCamera(); }});
+  screen(header('Holo-Booth', 'Where should we send your photo strip?'),
+    h('div', {class:'pb-side pb-recipient'}, kb.el, consentNote()));
+  cleanups.push(kb.destroy);
+}
+
+async function showCamera(): Promise<void> {
   if (!camera) {
     screen(header('Starting camera', 'Allow camera access in Chrome and macOS if prompted.'),
       h('p', {class:'dim',role:'status'}, 'Connecting to your camera… Camera controls will appear if it cannot start.'));
@@ -114,19 +127,11 @@ async function attract(): Promise<void> {
     if(disposed){camera.stop();camera=null;return;}
     if (!camera.live && preferred) { camera.stop(); camera = await openCamera();if(disposed){camera.stop();camera=null;return;} }
   }
-  screen(
-    header('Holo-Booth', 'Step into the frame. Our AI will beam you across the galaxy.'),
-    h('div', { class: 'pb-split' },
-      viewfinder(camera.el, camera.live ? h('div', { class: 'pb-rec' }, 'Live') : null),
-      h('div', { class: 'pb-side' },
-        h('div', { class: 'panel' },
-          h('span', { class: 'panel-tab' }, 'How it works'),
-          h('p', { style: 'margin:0' }, 'One photo. Four AI-generated frames: become an alien, fly a starship, explore a strange new world. We email you the strip.')),
+  screen(header('Look at the camera!', 'Get everyone in the frame, then start the countdown.'),
+    h('div', {class:'pb-split'}, viewfinder(camera.el, camera.live ? h('div',{class:'pb-rec'},'Live') : null, true),
+      h('div', {class:'pb-side'}, h('p',{class:'dim'},`Retakes left: ${retakesLeft}`),
         h('div', {class:'pb-camera-slot'}),
-        h('button', { class: 'btn mint big', onclick: () => void countdown() }, 'Take my photo'),
-      ),
-    ),
-  );
+        h('button', {class:'btn mint big', onclick:() => void countdown()}, 'Start countdown'))));
   root.querySelector('.pb-camera-slot')?.append(cameraControls());
 }
 
@@ -150,7 +155,7 @@ function cameraControls(): HTMLElement {
     camera = await openCamera(deviceId || undefined);
     if(disposed){camera.stop();camera=null;return;}
     if (camera.live && camera.deviceId) { try { localStorage.setItem('holodeck.camera',camera.deviceId); } catch { /* Browser storage may be disabled. */ } }
-    await attract();
+    await showCamera();
   }
   select.addEventListener('change', () => void change(select.value));
   controls.append(h('label', {}, 'Camera', select), retry, status);
@@ -164,7 +169,7 @@ function cameraControls(): HTMLElement {
 // ---------- 2. Capture ----------
 async function countdown(): Promise<void> {
   const count = h('div', { class: 'pb-count' });
-  screen(header('Get ready!', 'Look at the camera'), h('div', { class: 'pb-split', style: 'justify-items:center' }, viewfinder(camera!.el, count)));
+  screen(header('Get ready!', 'Look at the camera'), h('div', { class: 'pb-split', style: 'justify-items:center' }, viewfinder(camera!.el, count, groupCapture)));
   for (const n of [3, 2, 1]) {
     count.replaceChildren(h('span', {}, String(n)));
     tick(n === 1 ? 1320 : 880);
@@ -173,7 +178,7 @@ async function countdown(): Promise<void> {
   }
   count.replaceChildren();
   shutter();
-  photo = camera!.capture();
+  photo = camera!.capture(groupCapture);
   captureID = archive.capture(photo);
   const flash = h('div', { class: 'pb-flash' });
   document.body.append(flash);
@@ -182,7 +187,7 @@ async function countdown(): Promise<void> {
 }
 
 // ---------- 4. Review (+ quick best-effort photo check) ----------
-interface QuickCheck { checked: boolean; usable?: boolean; reason?: string; face_count?: number }
+interface QuickCheck { checked: boolean; usable?: boolean; reason?: string; face_count?: number; face_bboxes?: unknown; source?: string }
 
 function hintFor(reason = ''): string {
   const r = reason.toLowerCase();
@@ -193,101 +198,79 @@ function hintFor(reason = ''): string {
 
 async function quickCheck(image: string): Promise<QuickCheck | null> {
   try {
-    return await api<QuickCheck>('/photobooth/analyze',{image},undefined,AbortSignal.timeout(4000));
+    return await api<QuickCheck>('/photobooth/analyze',{image},undefined,AbortSignal.timeout(14000));
   }catch{return null;}
 
 }
 
 function review(): void {
   const shot = photo;
-  const hint = h('div', {});
+  selectedPeople = 0;
+  const hint = h('div', {role:'status'}, 'Finding faces…');
   const retakeSlot = h('div', {});
-  const renderRetake = (free: boolean) => {
-    retakeSlot.replaceChildren(
-      free
-        ? h('button', { class: 'btn amber', onclick: () => void countdown() }, 'Try again (free)')
-        : retakesLeft > 0
-          ? h('button', { class: 'btn ghost', onclick: () => { retakesLeft--; void countdown(); } }, 'Retake (1 left)')
-          : h('span'));
+  const image = h('img', { src: shot, alt: 'Your captured photo' });
+  const overlay = h('div', {class:'pb-face-overlay'});
+  const go = h('button', {class:'btn mint big', disabled:true}, 'Create our adventures ✨');
+  const renderRetake = () => {
+    retakeSlot.replaceChildren(retakesLeft > 0
+      ? h('button', {class:'btn ghost', onclick: () => { retakesLeft--; void showCamera(); }}, `Retake (${retakesLeft} left)`)
+      : h('span', {}, 'No retakes left'));
   };
-  renderRetake(false);
-  screen(
-    header('Looking good!', retakesLeft > 0 ? 'Happy with it? You get one retake.' : 'That\u2019s the one. Let\u2019s go!'),
-    h('div', { class: 'pb-split' },
-      viewfinder(h('img', { src: photo, alt: 'Your photo' })),
-      h('div', { class: 'pb-side' },
-        hint,
-        h('button', { class: 'btn mint big', onclick: () => void submit() }, 'Beam me up \u2728'),
-        retakeSlot,
-        h('p', {class:'consent'}, 'Continue to create four AI adventures from this photo. Enter your email on the next screen while they render.'),
-      ),
-    ),
-  );
-  void quickCheck(shot).then((r) => {
-    if (disposed || !hint.isConnected || photo !== shot || !r?.checked || r.usable !== false) return;
-    // An unusable photo doesn't use up the visitor's one retake.
-    const title = root.querySelector('h1');
-    if (title) title.textContent = 'Almost!';
-    root.querySelector('h1 + p')?.remove();
-    hint.replaceChildren(h('div', { class: 'panel pb-hint fade-in' },
-      h('span', { class: 'panel-tab' }, 'Sensor check'),
-      h('p', { style: 'margin:0;font-size:calc(var(--u)*2.4)' }, hintFor(r.reason))));
-    renderRetake(true);
+  renderRetake();
+  screen(header('Choose your crew', 'Tap each face to include or remove them.'),
+    h('div', {class:'pb-split'}, viewfinder(image, overlay, groupCapture),
+      h('div', {class:'pb-side'}, hint, go, retakeSlot,
+        h('p', {class:'consent'}, 'Only selected face crops are sent for AI generation. Make sure everyone selected agrees. Enter your email while the images render.'))));
+  const fallback = () => {
+    hint.textContent = 'Face detection is unavailable. Retake, or send the whole photo for AI generation.';
+    go.disabled = false;
+    go.textContent = 'Continue with whole photo';
+    go.onclick = () => { selectedPeople = 0; void submit(); };
+  };
+  void quickCheck(shot).then(result => {
+    if (disposed || !hint.isConnected || photo !== shot) return;
+    const boxes: FaceBox[] = validFaceBoxes(result?.face_bboxes);
+    if (!result?.checked || result.source !== 'openai' || !boxes.length || boxes.length !== result.face_count || boxes.length > 8) {
+      if (result?.checked && result.usable === false) { hint.textContent = hintFor(result.reason); renderRetake(); }
+      else fallback();
+      return;
+    }
+    const chosen = prominentFaceIndexes(boxes);
+    const refresh = () => {
+      go.disabled = chosen.size === 0;
+      hint.textContent = `Selected ${chosen.size} of ${boxes.length}. If a face is missing or a box is wrong, retake the photo.`;
+      overlay.replaceChildren(...boxes.map(([x0,y0,x1,y1], index) => {
+        const button = h('button', {type:'button', class:'pb-face-choice', 'aria-label':`Person ${index + 1}`, 'aria-pressed':String(chosen.has(index)),
+          style:`left:${x0*100}%;top:${y0*100}%;width:${(x1-x0)*100}%;height:${(y1-y0)*100}%`,
+          onclick:() => { if (chosen.has(index)) chosen.delete(index); else chosen.add(index); refresh(); }}, String(index+1));
+        return button;
+      }));
+    };
+    const includeAll = h('button', {type:'button', class:'btn ghost', onclick:() => {
+      boxes.forEach((_, index) => chosen.add(index)); refresh();
+    }}, 'Include all faces');
+    go.before(includeAll);
+    go.onclick = () => {
+      try {
+        photo = createFaceReference(image, boxes, chosen);
+        selectedPeople = chosen.size;
+        void submit();
+      } catch { hint.textContent = 'Could not prepare the selected faces. Please retake the photo.'; }
+    };
+    refresh();
   });
 }
 
 // ---------- 5. Submit (local-first on the server) ----------
 async function submit(): Promise<void> {
   const localCapture = captureID;
-  screen(header('Beaming…', 'Saving your photo'));
+  screen(header('Beaming…', 'Saving your photo and email'));
   try {
-    const s = await api<Started>('/photobooth/sessions', { image: photo, wait_for_email:true, consent_text_version: CONSENT_TEXT_VERSION });
+    const s = await api<Started>('/photobooth/sessions', {image:photo, email, consent_text_version:CONSENT_TEXT_VERSION, selected_people:selectedPeople});
     if (localCapture) void archive.follow(localCapture, s.session_id);
     camera?.stop(); camera=null; photo='';
-    processing(s);
-  } catch (e) {
-    if(requiresEmailAtCapture(e))legacyRecipient();
-    else failure(e);
-  }
-}
-
-/** Earlier hosted APIs require the recipient with the capture. Keep the portrait
- * and collect it here; never pretend images are rendering before that request. */
-function legacyRecipient(message=''):void {
-  camera?.stop();camera=null;
-  const kb=onScreenKeyboard({mode:'email',initial:email,placeholder:'you@company.com',submitLabel:'Create my strip',
-    onSubmit:value=>{email=value;void submitWithRecipient();}});
-  screen(header('Your photo is ready', 'Add your email to start developing your four adventures.'),
-    h('div',{class:'pb-split even'},viewfinder(h('img',{src:photo,alt:'Your captured portrait'})),
-      h('div',{class:'pb-side pb-recipient'},kb.el,consentNote(),message?h('p',{class:'pb-error',role:'alert'},message):null,
-        h('button',{class:'btn ghost',onclick:reset},'Cancel'))));
-  cleanups.push(kb.destroy);
-}
-async function submitWithRecipient():Promise<void> {
-  const localCapture = captureID;
-  screen(header('Starting your adventures', 'Saving your photo and email.'));
-  try {
-    const started=await api<Started>('/photobooth/sessions',{image:photo,email,consent_text_version:CONSENT_TEXT_VERSION});
-    if (localCapture) void archive.follow(localCapture, started.session_id);
-    photo='';
-    if(started.spooled)saved();else processing(started,true);
-  }catch{legacyRecipient('We couldn’t connect to the photo service. Please try again; your portrait is still here.');}
-}
-
-// ---------- 6a. Saved (offline / stalled): the email comes later; Done starts over ----------
-function saved(): void {
-  screen(
-    header('Saved!', ''),
-    h('div', { class: 'pb-side', style: 'align-items:center;text-align:center' },
-      h('div', { class: 'panel' },
-        h('span', { class: 'panel-tab' }, 'Transmission queued'),
-        h('p', { style: 'margin:0;font-size:calc(var(--u)*2.6)' },
-          'Your holo-strip will arrive by email once our subspace relay reconnects.'),
-        h('p', { class: 'dim' }, `Destination: ${email}`)),
-      h('p', { class: 'dim' }, 'Your photo is stored safely on this ship. Temporal will finish the job, even if the network doesn’t cooperate right now.'),
-      h('button', { class: 'btn mint big', onclick: reset }, 'Done'),
-    ),
-  );
+    processing(s, true);
+  } catch (e) { failure(e); }
 }
 
 // ---------- 6b. Live progress ----------
@@ -343,7 +326,7 @@ function processing(s: Started, recipientAccepted=false): void {
       h('p',{class:'dim'},'Stay to see your finished adventures, or let Temporal finish and email them.'),
       h('button',{class:'btn mint big',onclick:exploreSession},'Done — we’ll email it'));
   }
-  if(accepted)recipientSaved();
+  if(accepted)exploreSession();
   else {
     kb=onScreenKeyboard({mode:'email',initial:email,placeholder:'you@company.com',submitLabel:'Send my strip',
       onSubmit:value=>{void saveRecipient(value);}});
@@ -429,4 +412,4 @@ function failure(e: unknown): void {
   );
 }
 
-void attract();
+askEmail();

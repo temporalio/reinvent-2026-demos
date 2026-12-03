@@ -68,6 +68,7 @@ class PhotoBoothInput:
     wait_for_email: bool = False  # render first; delivery waits for the recipient Signal
     scene_ids: list[str] = field(default_factory=list)  # station deck choices recorded with capture
     captured_at: str = ""  # ISO timestamp from the booth (may be long before the workflow starts)
+    selected_people: int = 0  # group capture; zero preserves prior sessions
 
 
 @dataclass
@@ -162,6 +163,8 @@ class PhotoBoothWorkflow:
         a = await workflow.execute_activity(
             analyze_photo, AnalyzeInput(inp.photo_path, inp.analysis_provider),
             activity_id="scan", retry_policy=AI_RETRY, **AI_TIMEOUTS)
+        if inp.selected_people:
+            a.face_count = inp.selected_people
         s.analysis = a
         scan.state = "done"
         who = f"{a.face_count} people" if a.face_count > 1 else a.framing.replace("_", " ")

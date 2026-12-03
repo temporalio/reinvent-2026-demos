@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Header, HTTPException
 from PIL import Image, ImageOps
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..config import settings
 from ..temporal_client import get_client, wf_id, workflow_ui_url
@@ -86,6 +86,7 @@ class StartRequest(BaseModel):
     email: str = ""
     wait_for_email: bool = False
     consent_text_version: str = ""
+    selected_people: int = Field(default=0, ge=0, le=8)
 
 
 def _station(x_station: str | None) -> str:
@@ -109,7 +110,7 @@ async def analyze_now(req: AnalyzeRequest) -> dict:
     buf = io.BytesIO()
     _decode(req.image).save(buf, "JPEG", quality=85)
     try:
-        a = await asyncio.wait_for(asyncio.to_thread(analyze, buf.getvalue(), resolve_analysis_provider()), 3.5)
+        a = await asyncio.wait_for(asyncio.to_thread(analyze, buf.getvalue(), resolve_analysis_provider()), 12.0)
     except Exception as e:  # noqa: BLE001
         return {"checked": False, "error": type(e).__name__}
     return {"checked": True, **dataclasses.asdict(a)}
@@ -134,7 +135,8 @@ async def start_session(req: StartRequest, x_station: str | None = Header(defaul
         consent_text_version=req.consent_text_version, provider=resolve_provider_name(),
         analysis_provider=resolve_analysis_provider(),
         style=settings.photobooth_style if settings.photobooth_style in ("inspired", "photo") else "inspired",
-        public_base_url=settings.public_base_url, captured_at=datetime.now(timezone.utc).isoformat())
+        public_base_url=settings.public_base_url, captured_at=datetime.now(timezone.utc).isoformat(),
+        selected_people=req.selected_people)
     workflow_id = wf_id("photobooth", session_id, station)
     inp = await asyncio.to_thread(spool.add, workflow_id, inp)
 

@@ -28,6 +28,7 @@ class PhotoAnalysis:
     framing: str = "head_shoulders"
     face_count: int = 1
     face_bbox: list[float] = field(default_factory=lambda: [0.25, 0.12, 0.75, 0.62])  # x0, y0, x1, y1 (0-1)
+    face_bboxes: list[list[float]] = field(default_factory=list)  # individual detected faces, normalized
     subject_bbox: list[float] = field(default_factory=lambda: [0.0, 0.0, 1.0, 1.0])
     usable: bool = True
     reason: str = ""
@@ -53,12 +54,13 @@ SCHEMA = {
         "framing": {"type": "string", "enum": list(FRAMINGS)},
         "face_count": {"type": "integer"},
         "primary_face_bbox": _BBOX,
+        "face_bboxes": {"type": "array", "items": _BBOX},
         "subject_bbox": _BBOX,
         "usable": {"type": "boolean"},
         "reason": {"type": "string", "description": "Empty if usable; else a short reason like 'no face visible', 'too dark', 'very blurry'."},
         "appearance": {"type": "string", "description": "Neutral visible styling only, e.g. 'wearing glasses and a red beanie'. Max 12 words."},
     },
-    "required": ["framing", "face_count", "primary_face_bbox", "subject_bbox", "usable", "reason", "appearance"],
+    "required": ["framing", "face_count", "primary_face_bbox", "face_bboxes", "subject_bbox", "usable", "reason", "appearance"],
 }
 
 INSTRUCTIONS = (
@@ -66,7 +68,7 @@ INSTRUCTIONS = (
     "Report how the main subject is framed (head_only = face fills most of the frame, little or no shoulders; "
     "head_shoulders; torso = down to about the waist; full_body), how many human faces are clearly visible, and "
     "bounding boxes normalised to 0-1 (x0,y0 top-left, x1,y1 bottom-right) for the most prominent face and for "
-    "all the people together. Mark usable=false only if no human face is visible, the photo is too dark or "
+    "all the people together. Also provide a separate face_bboxes entry for every clearly visible face, ordered left to right. Mark usable=false only if no human face is visible, the photo is too dark or "
     "blurry to see a face, or the face is mostly covered. The appearance note may mention only neutral visible "
     "styling such as glasses, hats, headphones, hair accessories or clothing colours. Never guess or mention age, "
     "gender, ethnicity, race, skin colour, body type, health, disability, emotions, or any other sensitive or "
@@ -94,17 +96,18 @@ def analyze_openai(img_bytes: bytes) -> PhotoAnalysis:
         instructions=INSTRUCTIONS,
         input=[{"role": "user", "content": [
             {"type": "input_text", "text": "Analyse this photo booth snapshot."},
-            {"type": "input_image", "image_url": url, "detail": "low"},
+            {"type": "input_image", "image_url": url, "detail": "high"},
         ]}],
         text={"format": {"type": "json_schema", "name": "photo_analysis", "schema": SCHEMA, "strict": True}},
-        max_output_tokens=400,
+        max_output_tokens=1200,
     )
     try:
         d = json.loads(res.output_text)
         framing = d["framing"] if d["framing"] in FRAMINGS else "head_shoulders"
         return PhotoAnalysis(
             framing=framing, face_count=max(0, int(d["face_count"])),
-            face_bbox=_box(d["primary_face_bbox"]), subject_bbox=_box(d["subject_bbox"]),
+            face_bbox=_box(d["primary_face_bbox"]), face_bboxes=[_box(face) for face in d["face_bboxes"]],
+            subject_bbox=_box(d["subject_bbox"]),
             usable=bool(d["usable"]) and int(d["face_count"]) > 0, reason=str(d["reason"])[:120],
             appearance=str(d["appearance"])[:120], source="openai")
     except (ValueError, KeyError, TypeError) as e:
@@ -115,7 +118,7 @@ def analyze_openai(img_bytes: bytes) -> PhotoAnalysis:
         return out
 
 
-def _small_jpeg(img_bytes: bytes, max_side: int = 512) -> bytes:
+def _small_jpeg(img_bytes: bytes, max_side: int = 1024) -> bytes:
     im = Image.open(io.BytesIO(img_bytes)).convert("RGB")
     im.thumbnail((max_side, max_side))
     buf = io.BytesIO()
