@@ -177,7 +177,7 @@ FALLBACK = Scene("star_portrait", "fallback", "Starfarer Portrait",
                  "nebula", "hologram", ("#020412", "#0b1840"), {"accent": "#7b6cff", "tint_hue": None, "feature": ""})
 
 GROUP_SCENES = [
-    Scene('group_karaoke', 'group_karaoke', 'Space Karaoke', 'the crew sings together at a neon space karaoke lounge, sharing microphones and cheering one another on', 'cantina', 'poster'),
+    Scene('group_karaoke', 'group_karaoke', 'Space Karaoke', 'the crew sings together on a neon-lit space karaoke stage, standing with microphones and cheering one another on; no table', 'cantina', 'poster'),
     Scene('group_restaurant', 'group_restaurant', 'Galactic Dinner', 'the crew shares a lively meal at a space restaurant with glowing alien food and a window overlooking the stars', 'cantina', 'poster'),
     Scene('group_band', 'group_band', 'The Cosmic Band', 'the crew performs together as a band with colorful instruments on a small futuristic stage', 'cantina', 'poster'),
     Scene('group_repair', 'group_repair', 'Crew to the Rescue', 'the crew works together to solve a harmless starship problem around a glowing control panel', 'bridge', 'screen'),

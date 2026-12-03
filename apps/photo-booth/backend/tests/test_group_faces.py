@@ -106,3 +106,38 @@ async def test_group_analysis_allows_time_for_crowded_photo(monkeypatch):
     result = await api.analyze_now(api.AnalyzeRequest(image=base64.b64encode(buf.getvalue()).decode()))
     assert result['checked'] is True
     assert calls[0] >= 35
+
+
+def test_karaoke_group_performs_on_stage():
+    from holodeck.photobooth.scenes import BY_ID, scene_prompt
+    prompt = scene_prompt(BY_ID["group_karaoke"], face_count=3).lower()
+    assert "stage" in prompt
+    assert "no table" in prompt
+
+
+def test_group_quality_retries_flagged_frame(monkeypatch):
+    from holodeck.photobooth import quality
+    checks = iter([True, False])
+    monkeypatch.setattr(quality, 'has_anatomy_artifact', lambda image: next(checks))
+    prompts = []
+    def render(prompt):
+        prompts.append(prompt)
+        return str(len(prompts)).encode()
+    image, status = quality.render_checked(render, 'original prompt')
+    assert image == b'2'
+    assert status == 'checked'
+    assert len(prompts) == 2
+    assert 'stray' in prompts[1].lower()
+
+
+def test_group_quality_reports_failed_or_unavailable_check(monkeypatch):
+    from holodeck.photobooth import quality
+    monkeypatch.setattr(quality, 'has_anatomy_artifact', lambda image: True)
+    image, status = quality.render_checked(lambda prompt: b'image', 'prompt')
+    assert status == 'flagged'
+    def unavailable(image):
+        raise TimeoutError()
+    monkeypatch.setattr(quality, 'has_anatomy_artifact', unavailable)
+    image, status = quality.render_checked(lambda prompt: b'image', 'prompt')
+    assert image == b'image'
+    assert status == 'unavailable'
