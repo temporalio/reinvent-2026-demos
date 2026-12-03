@@ -6,7 +6,7 @@ export interface CameraSource {
   el: HTMLVideoElement | HTMLCanvasElement;
   live: boolean;
   /** Capture the current frame as a mirrored 3:4 portrait JPEG data URL. */
-  capture(): string;
+  capture(wide?: boolean): string;
   stop(): void;
   deviceId?: string;
   error?: string;
@@ -47,7 +47,7 @@ export async function openCamera(deviceId?: string, startupMs = 8000): Promise<C
       await video.play();
       if (expired) { video.pause(); video.srcObject = null; throw new DOMException('Camera startup timed out', 'TimeoutError'); }
       const activeStream = stream;
-      return { el: video, live: true, deviceId:activeStream.getVideoTracks()[0]?.getSettings().deviceId, capture: () => grab(video, video.videoWidth, video.videoHeight, true), stop: () => {video.pause();video.srcObject=null;activeStream.getTracks().forEach(track => track.stop());} };
+      return { el: video, live: true, deviceId:activeStream.getVideoTracks()[0]?.getSettings().deviceId, capture: (wide = false) => grab(video, video.videoWidth, video.videoHeight, true, wide), stop: () => {video.pause();video.srcObject=null;activeStream.getTracks().forEach(track => track.stop());} };
     })();
     return await Promise.race([opening, timeout]);
   } catch (e) {
@@ -61,18 +61,17 @@ export async function openCamera(deviceId?: string, startupMs = 8000): Promise<C
   }
 }
 
-function grab(src: CanvasImageSource, sw: number, sh: number, mirror: boolean): string {
+function grab(src: CanvasImageSource, sw: number, sh: number, mirror: boolean, wide = false): string {
   const c = document.createElement('canvas');
-  c.width = OUT_W;
-  c.height = OUT_H;
+  c.width = wide ? OUT_H : OUT_W;
+  c.height = wide ? OUT_W : OUT_H;
   const ctx = c.getContext('2d')!;
-  // Center-crop the source to 3:4 portrait.
-  const target = OUT_W / OUT_H;
+  const target = c.width / c.height;
   let cw = sw, ch = sh;
   if (sw / sh > target) cw = sh * target; else ch = sw / target;
   const sx = (sw - cw) / 2, sy = (sh - ch) / 2;
-  if (mirror) { ctx.translate(OUT_W, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(src, sx, sy, cw, ch, 0, 0, OUT_W, OUT_H);
+  if (mirror) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(src, sx, sy, cw, ch, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.9);
 }
 
@@ -112,5 +111,5 @@ function testVisitor(dark = false): CameraSource {
     frame = requestAnimationFrame(draw);
   };
   draw();
-  return { el: c, live: false, capture: () => grab(c, OUT_W, OUT_H, false), stop: () => cancelAnimationFrame(frame) };
+  return { el: c, live: false, capture: (wide = false) => grab(c, OUT_W, OUT_H, false, wide), stop: () => cancelAnimationFrame(frame) };
 }

@@ -22,6 +22,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from .workflows import PhotoBoothInput
 from .rotation import next_strip
+from .scenes import group_scene_ids
 from .deck_store import configured_decks, DynamoDecks
 
 log = logging.getLogger(__name__)
@@ -95,7 +96,9 @@ class Spool:
             if row:
                 return PhotoBoothInput(**json.loads(row[0]))
             deck = c.execute("SELECT state FROM photobooth_scene_decks WHERE station=?", (inp.station,)).fetchone()
-            if self.remote_decks:
+            if inp.selected_people > 1:
+                selected, state = group_scene_ids(inp.session_id), None
+            elif self.remote_decks:
                 selected, state = self.remote_decks.reserve(inp.station, inp.session_id), None
             else:
                 selected, state = next_strip(json.loads(deck[0]) if deck else None)

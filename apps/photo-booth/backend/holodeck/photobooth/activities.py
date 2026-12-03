@@ -19,7 +19,8 @@ from ..config import settings
 from ..shared.chaos import maybe_fail
 from .providers import OUTPUT_FRAME_H as FRAME_H, OUTPUT_FRAME_W as FRAME_W, ContentPolicyError, _font, fit_frame, get_provider
 from .analysis import PhotoAnalysis, analyze
-from .scenes import BY_ID, scene_prompt
+from .scenes import BY_ID, GROUP_SCENE_IDS, scene_prompt
+from .quality import render_checked
 
 
 def media_path(rel: str) -> Path:
@@ -55,6 +56,7 @@ class RenderResult:
     provider: str
     attempt: int = 1
     seconds: float = 0.0  # duration of the successful attempt
+    quality: str = ""
 
 
 @dataclass
@@ -127,8 +129,13 @@ async def render_scene(inp: RenderSceneInput) -> RenderResult:
                           capture_key=inp.session_dir, frame_index=inp.index)
     photo = media_path(inp.photo_path).read_bytes()
     t0 = time.monotonic()
+    quality = ""
     try:
-        img = await _heartbeating(provider.render_scene, photo, scene, prompt, a)
+        if inp.provider == "openai" and inp.scene_id in GROUP_SCENE_IDS and a.face_count > 1:
+            img, quality = await _heartbeating(
+                render_checked, lambda text: provider.render_scene(photo, scene, text, a), prompt)
+        else:
+            img = await _heartbeating(provider.render_scene, photo, scene, prompt, a)
     except ContentPolicyError as e:
         # Retrying the same prompt won't help; the workflow picks a softer one.
         raise ApplicationError(str(e)[:300], type=CONTENT_POLICY, non_retryable=True) from e
@@ -140,7 +147,7 @@ async def render_scene(inp: RenderSceneInput) -> RenderResult:
     finally:
         frame.close()
     activity.logger.info("frame %s (%s via %s, %s) rendered in %.1fs", inp.index, inp.scene_id, provider.name, a.framing, took)
-    return RenderResult(rel, media_url(rel), provider.name, activity.info().attempt, round(took, 1))
+    return RenderResult(rel, media_url(rel), provider.name, activity.info().attempt, round(took, 1), quality)
 
 
 @activity.defn

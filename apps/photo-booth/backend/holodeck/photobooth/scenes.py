@@ -176,7 +176,25 @@ FALLBACK = Scene("star_portrait", "fallback", "Starfarer Portrait",
                  "a proud space-academy graduate in a smart navy uniform, soft starfield and a distant blue planet behind",
                  "nebula", "hologram", ("#020412", "#0b1840"), {"accent": "#7b6cff", "tint_hue": None, "feature": ""})
 
-BY_ID = {s.id: s for s in SCENES + PLAYFUL_SCENES + EXPANDED_SCENES + [FALLBACK]}
+GROUP_SCENES = [
+    Scene('group_karaoke', 'group_karaoke', 'Space Karaoke', 'the crew sings together on a neon-lit space karaoke stage, standing with microphones and cheering one another on; no table', 'cantina', 'poster'),
+    Scene('group_restaurant', 'group_restaurant', 'Galactic Dinner', 'the crew shares a lively meal at a space restaurant with glowing alien food and a window overlooking the stars', 'cantina', 'poster'),
+    Scene('group_band', 'group_band', 'The Cosmic Band', 'the crew performs together as a band with colorful instruments on a small futuristic stage', 'cantina', 'poster'),
+    Scene('group_repair', 'group_repair', 'Crew to the Rescue', 'the crew works together to solve a harmless starship problem around a glowing control panel', 'bridge', 'screen'),
+    Scene('group_jungle', 'group_jungle', 'Jungle Explorers', 'the crew explores a lush alien jungle together, discovering a friendly creature and glowing plants', 'jungle', 'poster'),
+    Scene('group_spacewalk', 'group_spacewalk', 'Spacewalk Together', 'the crew works together on a safe spacewalk beside a starship and a luminous blue planet', 'hull', 'visor'),
+]
+GROUP_SCENE_IDS = tuple(scene.id for scene in GROUP_SCENES)
+
+
+def group_scene_ids(capture_key: str) -> list[str]:
+    import random
+    from hashlib import sha256
+    rng = random.Random(int.from_bytes(sha256(capture_key.encode()).digest(), 'big'))
+    return rng.sample(GROUP_SCENE_IDS, 4)
+
+
+BY_ID = {s.id: s for s in SCENES + PLAYFUL_SCENES + EXPANDED_SCENES + GROUP_SCENES + [FALLBACK]}
 assert len({s.category for s in SCENES}) == len(SCENES), "categories must be unique"
 
 # Curated for scenery and motion rather than static portraits. Retain the complete
@@ -319,6 +337,13 @@ def soft_prompt(scene: Scene, crew: bool = False) -> str:
 def scene_prompt(scene: Scene, framing: str = "head_shoulders", face_count: int = 1, usable: bool = True,
                  appearance: str = "", soft: bool = False, style: str = "inspired", *, capture_key: str = "", frame_index: int = 0) -> str:
     """The prompt actually sent to the image model."""
+    if scene.id in GROUP_SCENE_IDS and face_count > 1:
+        count = max(2, face_count)
+        composition = ("Show all faces equally prominent, with no one hidden or cropped." if frame_index == 0 else
+                       f"Put person {(frame_index - 1) % count + 1}, counting left to right in the reference, front and center; keep every other face clear and prominent.")
+        return (f"Create a single cohesive group photo: {scene.action}. Include all {count} selected people from the reference, "
+                f"preserve each recognizable face and hairstyle, and do not add or omit people. {composition} "
+                "Friendly, colorful science-fiction adventure, natural group proportions, no text or watermarks, wide 16:9 composition.")
     art = ""
     if capture_key:
         from .art_direction import varied_scene

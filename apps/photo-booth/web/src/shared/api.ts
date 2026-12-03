@@ -15,8 +15,8 @@ export function withBase(url: string): string {
 }
 
 /** Thin JSON client for the Holodeck backend (proxied at /api by Vite). */
-export async function api<T = unknown>(path: string, body?: unknown, method?: string, signal?:AbortSignal): Promise<T> {
-  const timeout=AbortSignal.timeout(15_000);
+export async function api<T = unknown>(path: string, body?: unknown, method?: string, signal?:AbortSignal, timeoutMs = 15_000): Promise<T> {
+  const timeout=AbortSignal.timeout(timeoutMs);
   const res = await fetch(withBase(`/api${path}`), {
     signal: signal ? AbortSignal.any([signal,timeout]) : timeout,
     method: method ?? (body === undefined ? 'GET' : 'POST'),
