@@ -43,7 +43,7 @@ export class PhotoReviewArchive {
         const bytes = Uint8Array.from(atob(data.split(',')[1]), c => c.charCodeAt(0));
         saved = await this.post(`/station-photos/${id}/original`, new Blob([bytes],{type:'image/jpeg'}), 'image/jpeg');
       } catch { /* Keep generation available if a local copy fails. */ }
-      this.message(id, saved ? 'Original photo saved locally for staff review.' : 'The local review copy could not be saved. You can still create your strip.');
+      if (!saved) this.message(id, 'The local review copy could not be saved. You can still create your strip.');
       return saved;
     });
     this.copies.set(id,copy);
