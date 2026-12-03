@@ -34,7 +34,7 @@ with workflow.unsafe.imports_passed_through():
         render_scene,
     )
     from .analysis import PhotoAnalysis
-    from .scenes import BY_ID, FALLBACK, pick_featured_four, pick_playful_four, pick_four
+    from .scenes import BY_ID, FALLBACK, GROUP_SCENE_IDS, pick_featured_four, pick_playful_four, pick_four
 
 # AI calls: retry forever (capped backoff) within a day. A booth outage or a
 # flaky model delays the email; it never loses the photo.
@@ -68,6 +68,7 @@ class PhotoBoothInput:
     wait_for_email: bool = False  # render first; delivery waits for the recipient Signal
     scene_ids: list[str] = field(default_factory=list)  # station deck choices recorded with capture
     captured_at: str = ""  # ISO timestamp from the booth (may be long before the workflow starts)
+    selected_people: int = 0  # group capture; zero preserves prior sessions
 
 
 @dataclass
@@ -162,6 +163,8 @@ class PhotoBoothWorkflow:
         a = await workflow.execute_activity(
             analyze_photo, AnalyzeInput(inp.photo_path, inp.analysis_provider),
             activity_id="scan", retry_policy=AI_RETRY, **AI_TIMEOUTS)
+        if inp.selected_people:
+            a.face_count = inp.selected_people
         s.analysis = a
         scan.state = "done"
         who = f"{a.face_count} people" if a.face_count > 1 else a.framing.replace("_", " ")
@@ -172,6 +175,9 @@ class PhotoBoothWorkflow:
         async def render(i: int, scene_id: str) -> str:
             st = self._step(f"render-{i}")
             st.state = "running"
+            timeouts = AI_TIMEOUTS
+            if inp.provider == "openai" and scene_id in GROUP_SCENE_IDS and workflow.patched("photobooth-group-quality-v1"):
+                timeouts = {**AI_TIMEOUTS, "start_to_close_timeout": timedelta(minutes=7)}
             tries = [(scene_id, False, ""), (scene_id, True, "-soft"), (FALLBACK.id, True, "-fallback")]
             res: RenderResult | None = None
             for sid, soft, suffix in tries:
@@ -179,7 +185,7 @@ class PhotoBoothWorkflow:
                     res = await workflow.execute_activity(
                         render_scene,
                         RenderSceneInput(session_dir, i, sid, inp.photo_path, inp.provider, a, soft, inp.style),
-                        activity_id=f"render-{i}{suffix}", retry_policy=AI_RETRY, **AI_TIMEOUTS)
+                        activity_id=f"render-{i}{suffix}", retry_policy=AI_RETRY, **timeouts)
                     if suffix:
                         st.detail = "softened prompt" if suffix == "-soft" else f"swapped to {FALLBACK.title}"
                     break
@@ -193,6 +199,10 @@ class PhotoBoothWorkflow:
                     start_to_close_timeout=timedelta(seconds=30), retry_policy=PLUMBING_RETRY)
                 st.detail = "provider refused every prompt"
             st.state, st.url, st.attempts, st.seconds = "done", res.url, res.attempt, res.seconds
+            if res.quality == "flagged":
+                st.detail = "Possible image artifact; please review"
+            elif res.quality == "unavailable":
+                st.detail = "Image quality check unavailable"
             if res.attempt > 1 and not st.detail:
                 st.detail = f"done after {res.attempt} attempts"
             return res.path

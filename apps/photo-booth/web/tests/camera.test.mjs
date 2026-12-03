@@ -37,3 +37,9 @@ test('video that never becomes playable releases the acquired stream on timeout'
  const camera=await openCamera(undefined,5)
  assert.equal(camera.live,false);assert.equal(x.stopped(),1);camera.stop()
 })
+test('group capture uses a wide frame to include people at the sides',async()=>{
+ const x=setup(),camera=await openCamera();const draws=[];let canvas
+ replace('document',{createElement:tag=>{assert.equal(tag,'canvas');return canvas={getContext:()=>({translate(){},scale(){},drawImage(...args){draws.push(args)}}),toDataURL:()=> 'wide-photo'}}})
+ assert.equal(camera.capture(true),'wide-photo');assert.equal(canvas.width,1024);assert.equal(canvas.height,768)
+ assert.ok(draws[0][3]>=1440);camera.stop();assert.equal(x.stopped(),1)
+})

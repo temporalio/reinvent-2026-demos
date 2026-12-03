@@ -108,3 +108,10 @@
 .pb-hint > .panel-tab { background: var(--coral); }
 
 .pb-error { box-sizing:border-box;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:break-word;color:var(--coral); }
+
+.pb-face-overlay { position:absolute; inset:0; z-index:5; pointer-events:none; }
+.pb-face-choice { position:absolute; pointer-events:auto; border:4px solid var(--mint); border-radius:8px; background:transparent; color:white; font-size:clamp(18px,3vw,32px); text-shadow:0 1px 3px black; cursor:pointer; }
+.pb-face-choice[aria-pressed="false"] { border-color:#fff; opacity:.55; }
+.pb-face-choice:focus-visible { outline:4px solid #fff; outline-offset:2px; }
+
+.pb-viewfinder.pb-wide { aspect-ratio:4 / 3; height:min(42vh, 85vw); }
