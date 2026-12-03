@@ -16,6 +16,7 @@ def test_analysis_returns_each_detected_face(monkeypatch):
             {'x0': .1, 'y0': .2, 'x1': .3, 'y1': .5},
             {'x0': .6, 'y0': .2, 'x1': .8, 'y1': .5},
         ],
+        'face_directions': ['toward', 'away'],
         'subject_bbox': {'x0': 0, 'y0': 0, 'x1': 1, 'y1': 1},
         'usable': True, 'reason': '', 'appearance': '',
     }
@@ -25,6 +26,7 @@ def test_analysis_returns_each_detected_face(monkeypatch):
     Image.new('RGB', (100, 100), 'white').save(buf, 'JPEG')
     analysis = analyze_openai(buf.getvalue())
     assert analysis.face_bboxes == [[.1, .2, .3, .5], [.6, .2, .8, .5]]
+    assert analysis.face_directions == ['toward', 'away']
 
 
 def test_group_scenes_keep_every_person_and_vary_the_lead():
@@ -72,7 +74,7 @@ async def test_group_request_records_people_and_rejects_excess(tmp_path, monkeyp
     assert inp.selected_people == 3
     assert all(scene.startswith('group_') for scene in inp.scene_ids)
     with pytest.raises(ValidationError):
-        api.StartRequest(image=image, selected_people=9)
+        api.StartRequest(image=image, selected_people=65)
 
 
 def test_offline_group_renderer_preserves_the_whole_reference():
@@ -87,3 +89,20 @@ def test_offline_group_renderer_preserves_the_whole_reference():
     colors = out.convert('RGB').getdata()
     assert any(r > 200 and g < 40 and b < 40 for r, g, b in colors)
     assert any(b > 200 and r < 40 and g < 40 for r, g, b in colors)
+
+
+async def test_group_analysis_allows_time_for_crowded_photo(monkeypatch):
+    import base64
+    import asyncio
+    from holodeck.photobooth import api
+    from holodeck.photobooth.analysis import PhotoAnalysis
+    calls = []
+    async def fake_wait(coro, timeout):
+        calls.append(timeout)
+        return await coro
+    monkeypatch.setattr(asyncio, 'wait_for', fake_wait)
+    monkeypatch.setattr(api, 'analyze', lambda *args: PhotoAnalysis())
+    buf = io.BytesIO(); Image.new('RGB', (32, 32)).save(buf, 'JPEG')
+    result = await api.analyze_now(api.AnalyzeRequest(image=base64.b64encode(buf.getvalue()).decode()))
+    assert result['checked'] is True
+    assert calls[0] >= 35

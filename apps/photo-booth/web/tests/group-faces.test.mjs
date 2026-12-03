@@ -40,3 +40,12 @@ test('preselects prominent faces while retaining smaller faces for include all',
  assert.deepEqual([...prominentFaceIndexes(faces)], [0,1])
  assert.deepEqual([...prominentFaceIndexes([])], [])
 })
+
+
+test('prefers camera-facing prominent faces and keeps uncertain faces selectable', async () => {
+ const {prominentFaceIndexes} = await import('../src/photobooth/groupFaces.ts')
+ const boxes = [[0,0,.4,.4], [.5,.1,.82,.42], [.9,.1,.97,.17]]
+ assert.deepEqual([...prominentFaceIndexes(boxes, ['away','toward','uncertain'])], [1])
+ assert.deepEqual([...prominentFaceIndexes(boxes, ['away','away','uncertain'])], [0,1])
+ assert.deepEqual([...prominentFaceIndexes(boxes, ['uncertain','uncertain','uncertain'])], [0,1])
+})

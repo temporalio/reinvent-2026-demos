@@ -29,6 +29,7 @@ class PhotoAnalysis:
     face_count: int = 1
     face_bbox: list[float] = field(default_factory=lambda: [0.25, 0.12, 0.75, 0.62])  # x0, y0, x1, y1 (0-1)
     face_bboxes: list[list[float]] = field(default_factory=list)  # individual detected faces, normalized
+    face_directions: list[str] = field(default_factory=list)  # toward | away | uncertain
     subject_bbox: list[float] = field(default_factory=lambda: [0.0, 0.0, 1.0, 1.0])
     usable: bool = True
     reason: str = ""
@@ -55,12 +56,13 @@ SCHEMA = {
         "face_count": {"type": "integer"},
         "primary_face_bbox": _BBOX,
         "face_bboxes": {"type": "array", "items": _BBOX},
+        "face_directions": {"type": "array", "items": {"type": "string", "enum": ["toward", "away", "uncertain"]}},
         "subject_bbox": _BBOX,
         "usable": {"type": "boolean"},
         "reason": {"type": "string", "description": "Empty if usable; else a short reason like 'no face visible', 'too dark', 'very blurry'."},
         "appearance": {"type": "string", "description": "Neutral visible styling only, e.g. 'wearing glasses and a red beanie'. Max 12 words."},
     },
-    "required": ["framing", "face_count", "primary_face_bbox", "face_bboxes", "subject_bbox", "usable", "reason", "appearance"],
+    "required": ["framing", "face_count", "primary_face_bbox", "face_bboxes", "face_directions", "subject_bbox", "usable", "reason", "appearance"],
 }
 
 INSTRUCTIONS = (
@@ -68,7 +70,7 @@ INSTRUCTIONS = (
     "Report how the main subject is framed (head_only = face fills most of the frame, little or no shoulders; "
     "head_shoulders; torso = down to about the waist; full_body), how many human faces are clearly visible, and "
     "bounding boxes normalised to 0-1 (x0,y0 top-left, x1,y1 bottom-right) for the most prominent face and for "
-    "all the people together. Also provide a separate face_bboxes entry for every clearly visible face, ordered left to right. Mark usable=false only if no human face is visible, the photo is too dark or "
+    "all the people together. Also provide a separate face_bboxes entry for every clearly visible face, ordered left to right. For each face provide the corresponding face_directions entry: toward if visibly looking at the camera, away if clearly not, otherwise uncertain; do not guess. Mark usable=false only if no human face is visible, the photo is too dark or "
     "blurry to see a face, or the face is mostly covered. The appearance note may mention only neutral visible "
     "styling such as glasses, hats, headphones, hair accessories or clothing colours. Never guess or mention age, "
     "gender, ethnicity, race, skin colour, body type, health, disability, emotions, or any other sensitive or "
@@ -89,7 +91,7 @@ def analyze_openai(img_bytes: bytes) -> PhotoAnalysis:
 
     from ..config import settings
 
-    client = OpenAI(api_key=settings.openai_api_key, max_retries=0, timeout=30)
+    client = OpenAI(api_key=settings.openai_api_key, max_retries=0, timeout=40)
     url = "data:image/jpeg;base64," + base64.b64encode(_small_jpeg(img_bytes)).decode()
     res = client.responses.create(
         model=settings.openai_vision_model,
@@ -99,7 +101,7 @@ def analyze_openai(img_bytes: bytes) -> PhotoAnalysis:
             {"type": "input_image", "image_url": url, "detail": "high"},
         ]}],
         text={"format": {"type": "json_schema", "name": "photo_analysis", "schema": SCHEMA, "strict": True}},
-        max_output_tokens=1200,
+        max_output_tokens=8192,
     )
     try:
         d = json.loads(res.output_text)
@@ -107,6 +109,7 @@ def analyze_openai(img_bytes: bytes) -> PhotoAnalysis:
         return PhotoAnalysis(
             framing=framing, face_count=max(0, int(d["face_count"])),
             face_bbox=_box(d["primary_face_bbox"]), face_bboxes=[_box(face) for face in d["face_bboxes"]],
+            face_directions=[v if v in ("toward", "away", "uncertain") else "uncertain" for v in d["face_directions"]],
             subject_bbox=_box(d["subject_bbox"]),
             usable=bool(d["usable"]) and int(d["face_count"]) > 0, reason=str(d["reason"])[:120],
             appearance=str(d["appearance"])[:120], source="openai")

@@ -86,7 +86,7 @@ class StartRequest(BaseModel):
     email: str = ""
     wait_for_email: bool = False
     consent_text_version: str = ""
-    selected_people: int = Field(default=0, ge=0, le=8)
+    selected_people: int = Field(default=0, ge=0, le=64)
 
 
 def _station(x_station: str | None) -> str:
@@ -110,7 +110,7 @@ async def analyze_now(req: AnalyzeRequest) -> dict:
     buf = io.BytesIO()
     _decode(req.image).save(buf, "JPEG", quality=85)
     try:
-        a = await asyncio.wait_for(asyncio.to_thread(analyze, buf.getvalue(), resolve_analysis_provider()), 12.0)
+        a = await asyncio.wait_for(asyncio.to_thread(analyze, buf.getvalue(), resolve_analysis_provider()), 42.0)
     except Exception as e:  # noqa: BLE001
         return {"checked": False, "error": type(e).__name__}
     return {"checked": True, **dataclasses.asdict(a)}

@@ -16,7 +16,7 @@ export function createFaceReference(image: HTMLImageElement, boxes: FaceBox[], s
   const faces = selectedFaceBoxes(boxes, selected);
   if (!faces.length) throw new Error('Select at least one face.');
   const cell = 256;
-  const columns = Math.min(4, faces.length);
+  const columns = Math.min(8, Math.ceil(Math.sqrt(faces.length)));
   const rows = Math.ceil(faces.length / columns);
   canvas.width = columns * cell;
   canvas.height = rows * cell;
@@ -47,8 +47,10 @@ export function createFaceReference(image: HTMLImageElement, boxes: FaceBox[], s
 }
 
 /** Select faces at least 30% as large as the largest detected face. */
-export function prominentFaceIndexes(boxes: FaceBox[]): Set<number> {
+export function prominentFaceIndexes(boxes: FaceBox[], directions: string[] = []): Set<number> {
   const areas = boxes.map(([x0, y0, x1, y1]) => (x1 - x0) * (y1 - y0));
   const largest = Math.max(0, ...areas);
-  return new Set(areas.flatMap((area, index) => largest > 0 && area >= largest * .3 ? [index] : []));
+  const prominent = areas.flatMap((area, index) => largest > 0 && area >= largest * .3 ? [index] : []);
+  const facing = prominent.filter(index => directions[index] === 'toward');
+  return new Set(facing.length ? facing : prominent);
 }

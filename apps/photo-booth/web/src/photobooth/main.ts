@@ -187,7 +187,7 @@ async function countdown(): Promise<void> {
 }
 
 // ---------- 4. Review (+ quick best-effort photo check) ----------
-interface QuickCheck { checked: boolean; usable?: boolean; reason?: string; face_count?: number; face_bboxes?: unknown; source?: string }
+interface QuickCheck { checked: boolean; usable?: boolean; reason?: string; face_count?: number; face_bboxes?: unknown; face_directions?: string[]; source?: string }
 
 function hintFor(reason = ''): string {
   const r = reason.toLowerCase();
@@ -198,7 +198,7 @@ function hintFor(reason = ''): string {
 
 async function quickCheck(image: string): Promise<QuickCheck | null> {
   try {
-    return await api<QuickCheck>('/photobooth/analyze',{image},undefined,AbortSignal.timeout(14000));
+    return await api<QuickCheck>('/photobooth/analyze',{image},undefined,AbortSignal.timeout(50000),50000);
   }catch{return null;}
 
 }
@@ -230,12 +230,12 @@ function review(): void {
   void quickCheck(shot).then(result => {
     if (disposed || !hint.isConnected || photo !== shot) return;
     const boxes: FaceBox[] = validFaceBoxes(result?.face_bboxes);
-    if (!result?.checked || result.source !== 'openai' || !boxes.length || boxes.length !== result.face_count || boxes.length > 8) {
+    if (!result?.checked || result.source !== 'openai' || !boxes.length || boxes.length !== result.face_count || boxes.length > 64) {
       if (result?.checked && result.usable === false) { hint.textContent = hintFor(result.reason); renderRetake(); }
       else fallback();
       return;
     }
-    const chosen = prominentFaceIndexes(boxes);
+    const chosen = prominentFaceIndexes(boxes, result.face_directions);
     const refresh = () => {
       go.disabled = chosen.size === 0;
       hint.textContent = `Selected ${chosen.size} of ${boxes.length}. If a face is missing or a box is wrong, retake the photo.`;
