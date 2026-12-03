@@ -47,7 +47,7 @@ async def test_rendering_and_recipient_join_before_delivery(email_first, reserve
         if inp.scene_id.startswith('group_'):
             assert inp.analysis.face_count == 3
         await gate.wait()
-        return RenderResult(f'frame{inp.index}.jpg', f'/media/frame{inp.index}.jpg', 'mock')
+        return RenderResult(f'frame{inp.index}.jpg', f'/media/frame{inp.index}.jpg', 'mock', quality='flagged' if inp.scene_id.startswith('group_') and inp.index == 0 else '')
 
     @activity.defn(name='compose_strip')
     async def compose(inp: ComposeInput) -> ImageResult:
@@ -80,6 +80,7 @@ async def test_rendering_and_recipient_join_before_delivery(email_first, reserve
     if reserved == 'group':
         from holodeck.photobooth.scenes import group_scene_ids
         inp.selected_people=3
+        inp.provider='openai'
         inp.scene_ids=group_scene_ids(sid)
     elif reserved:
         inp.scene_ids=['pet_salon','fossil_excavation','zero_g_juggler','creature_moth']
@@ -104,6 +105,8 @@ async def test_rendering_and_recipient_join_before_delivery(email_first, reserve
         if reserved:
             assert [x[2] for x in sorted(x for x in calls if isinstance(x,tuple) and x[0]=='scene')]==inp.scene_ids
         assert result.stage == 'done'
+        if reserved == 'group':
+            assert next(step for step in result.steps if step.key == 'render-0').detail == 'Possible image artifact; please review'
         assert result.email == 'visitor@example.com'
         assert calls[-2:] == [('lead', 'visitor@example.com'), ('email', 'visitor@example.com', ['strip.jpg'])]
         await Replayer(workflows=[PhotoBoothWorkflow]).replay_workflow(await handle.fetch_history())
