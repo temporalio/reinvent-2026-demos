@@ -117,8 +117,8 @@ def test_karaoke_group_performs_on_stage():
 
 def test_group_quality_retries_flagged_frame(monkeypatch):
     from holodeck.photobooth import quality
-    checks = iter([True, False])
-    monkeypatch.setattr(quality, 'has_anatomy_artifact', lambda image: next(checks))
+    checks = iter([{'artifacts': True, 'franchise': False}, {'artifacts': False, 'franchise': False}])
+    monkeypatch.setattr(quality, 'review_group_frame', lambda image: next(checks))
     prompts = []
     def render(prompt):
         prompts.append(prompt)
@@ -132,12 +132,44 @@ def test_group_quality_retries_flagged_frame(monkeypatch):
 
 def test_group_quality_reports_failed_or_unavailable_check(monkeypatch):
     from holodeck.photobooth import quality
-    monkeypatch.setattr(quality, 'has_anatomy_artifact', lambda image: True)
+    monkeypatch.setattr(quality, 'review_group_frame', lambda image: {'artifacts': True, 'franchise': False})
     image, status = quality.render_checked(lambda prompt: b'image', 'prompt')
     assert status == 'flagged'
     def unavailable(image):
         raise TimeoutError()
-    monkeypatch.setattr(quality, 'has_anatomy_artifact', unavailable)
-    image, status = quality.render_checked(lambda prompt: b'image', 'prompt')
-    assert image == b'image'
-    assert status == 'unavailable'
+    import pytest
+    monkeypatch.setattr(quality, 'review_group_frame', unavailable)
+    with pytest.raises(RuntimeError, match='review unavailable'):
+        quality.render_checked(lambda prompt: b'image', 'prompt')
+
+
+def test_group_prompts_use_original_unbranded_scifi():
+    from holodeck.photobooth.scenes import BY_ID, GROUP_SCENE_IDS, scene_prompt
+    for scene_id in GROUP_SCENE_IDS:
+        prompt = scene_prompt(BY_ID[scene_id], face_count=4).lower()
+        assert 'original' in prompt
+        assert 'no logos' in prompt
+        assert 'star trek' in prompt
+
+
+def test_group_review_retries_franchise_imagery_and_never_delivers_it(monkeypatch):
+    import pytest
+    from holodeck.photobooth import quality
+    monkeypatch.setattr(quality, 'review_group_frame', lambda image: {'artifacts': False, 'franchise': True})
+    calls = []
+    def render(prompt):
+        calls.append(prompt)
+        return b'image'
+    with pytest.raises(RuntimeError, match='franchise'):
+        quality.render_checked(render, 'prompt')
+    assert len(calls) == 2
+
+
+def test_group_review_does_not_deliver_when_franchise_check_fails(monkeypatch):
+    import pytest
+    from holodeck.photobooth import quality
+    def unavailable(image):
+        raise TimeoutError()
+    monkeypatch.setattr(quality, 'review_group_frame', unavailable)
+    with pytest.raises(RuntimeError, match='review unavailable'):
+        quality.render_checked(lambda prompt: b'image', 'prompt')
